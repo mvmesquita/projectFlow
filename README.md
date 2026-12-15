@@ -46,13 +46,15 @@ A conta indicada em `FLOW_ADMIN` é a proprietária. Só ela pode cadastrar, alt
 
 | Perfil | Permissões |
 | --- | --- |
-| Administrador | Gerencia colaboradores e leitores, visualiza os indicadores e o histórico, além de editar as obras. |
-| Colaborador | Consulta, cria, altera, importa e exporta obras. Pode excluir projetos. |
+| Administrador | Gerencia colaboradores e leitores, visualiza os indicadores e o histórico, edita obras e pode excluir projetos, inclusive o orçamento. |
+| Colaborador | Consulta, cria, altera, importa e exporta obras. Não pode excluir projetos. |
 | Consulta | Visualiza todas as obras e pendências. O servidor bloqueia gravações. |
 
-**Suspender** interrompe o acesso à API até a reativação. **Remover** exclui apenas o cadastro de acesso. As obras permanecem na base. Ao atualizar uma instalação existente, os membros atuais mantêm o perfil de colaborador.
+**Suspender** interrompe o acesso à API até a reativação. **Remover** exclui apenas o cadastro de acesso. As obras permanecem na base. O campo Setor é opcional, pesquisável e pode ser preenchido nos cadastros existentes. O proprietário pode usar Editar perfil.
 
-A aba **Obras** consolida atrasos e pendências, excluindo demonstrações dos totais. A aba **Histórico** exibe os últimos 100 eventos de gestão da equipe e salvamento de obras registrados desde a instalação deste módulo. O histórico não armazena versões integrais de documentos nem registra cada consulta.
+A aba **Obras** consolida atrasos e pendências, excluindo demonstrações dos totais. A aba **Histórico** mostra gravações de obras e mudanças de cadastro de todos os usuários em lotes de 100. Abra um registro novo para ver as diferenças. Eventos anteriores à atualização mantêm o resumo original. Alterações descartadas, tentativas recusadas e consultas não são gravações. O histórico pode conter dados excluídos da tela, inclusive nomes e pendências, e fica restrito à administração. Monitore o espaço do D1.
+
+Para excluir, abra a etapa e confirme em **Excluir projeto**. As pendências do projeto e os vínculos correspondentes saem do cronograma. Os demais projetos são preservados e suas datas recalculadas. Uma obra pode ficar vazia. Na ausência do orçamento, **+ Orçamento da obra** cria uma nova etapa final, sem recuperar os dados antigos. Obras novas continuam recebendo o orçamento por padrão.
 
 ## Operação da equipe
 

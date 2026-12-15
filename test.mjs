@@ -109,3 +109,50 @@ test('Código por e-mail e configuração do proprietário',async()=>{
  assert.equal((await trial()).status,403)
  db.close()
 })
+test('Setor, orçamento facultativo, permissões e histórico completo',async()=>{
+ const db=open(':memory:')
+ const call=(login,path,body)=>team(new Request('https://example.org/api/'+path,body?{method:'POST',headers:{'x-flow':'1','content-type':'application/json'},body:JSON.stringify(body)}:{}),db,{login:login+'@example.org'},'root@example.org')
+ const admin=body=>call('root','team',body)
+ const profile=await (await admin({action:'profile',account:'root@example.org',revision:0,sector:'GOO'})).json()
+ assert.equal(profile.profile.sector,'GOO')
+ const panel=await (await admin({action:'add',account:'user@example.org',sector:' GPE '})).json()
+ assert.equal(panel.members[0].sector,'GPE')
+ await admin({action:'add',account:'manager@example.org',role:'admin'})
+ const work={id:'demo',name:'Obra',revision:0,list:[task(0,'Orçamento da obra','GOO',0,1,2,[],[],7)]}
+ schedule(work.list)
+ assert.equal((await call('user','works',work)).status,200)
+ work.revision++
+ assert.equal((await call('user','works',{...work,list:[]})).status,403)
+ assert.equal((await call('user','works',{...work,list:[{...work.list[0],budget:false}]})).status,403)
+ assert.equal((await call('manager','works',{...work,list:[]})).status,200)
+ assert.equal((await call('manager','works',{...work,list:[]})).status,409)
+ const log=await (await admin()).json()
+ assert.equal(log.events.length,5)
+ const event=log.events[0]
+ assert.equal(event.actor,'manager@example.org')
+ const path='team?event='+event.id
+ assert.equal((await call('user',path)).status,403)
+ const {detail}=await (await call('root',path)).json()
+ assert.equal(detail[0].list[0].name,'Orçamento da obra')
+ assert.equal(detail[1].list.length,0)
+ const render=vm.runInNewContext(js.slice(js.indexOf('function auditDiff'),js.indexOf('function accountAction'))+';auditDiff',{same:(x,y)=>JSON.stringify(x)===JSON.stringify(y),states:['A iniciar'],disciplines:[],br:String,E:String})
+ assert.match(render(...detail),/Excluído/)
+ work.revision++
+ work.list=[task(1,'Estrutura','',0,1,1,[],[],1)]
+ schedule(work.list)
+ assert.equal((await call('user','works',work)).status,200)
+ work.revision++
+ assert.equal((await call('user','works',{...work,list:[]})).status,403)
+ for(let i=0;i<100;i++){
+  work.list[0].notes='Nota '+i
+  assert.equal((await call('user','works',work)).status,200)
+  work.revision++
+ }
+ const latest=await (await admin()).json()
+ assert.equal(latest.more,true)
+ const older=await (await call('root','team?before='+latest.events.at(-1).id)).json()
+ assert.equal(older.events.length,6)
+ assert.equal(older.events[1].id,event.id)
+ assert.equal((await call('root','works',{...work,list:[]})).status,200)
+ db.close()
+})

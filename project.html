@@ -51,6 +51,7 @@ dialog:has(#admin){width:min(860px,96vw);max-height:90vh}
 #feedback:not(:empty){margin:10px 0}
 @media(max-width:660px){.member{grid-template-columns:1fr 105px}.member .row{grid-column:1/-1;justify-content:flex-start}.stats>div{padding:8px}#admin .stats{gap:6px}#admin nav{gap:10px}#admin nav button{font-size:13px}.stats small{font-size:12px}#admin input{flex-basis:100%}}
 #gate input[readonly]{background:#f2f6f6}#gate button:disabled{opacity:.65;cursor:default}#gate .row{gap:8px}#gate p{line-height:1.5}#pinForm input,#enable input{font-size:22px;letter-spacing:6px}#admin nav{flex-wrap:wrap}.instructions{font-size:14px;line-height:1.7;padding-left:22px}.instructions a{color:#006550}#provider,#enable{max-width:500px}
+.title{flex-wrap:wrap}.audit{border-top:1px solid #dee6e8}.audit .history{border:0;cursor:pointer}.audit article{padding:12px;background:#f4f8f8;cursor:auto;overflow-wrap:anywhere}.audit p{white-space:pre-wrap;margin:8px 0;line-height:1.45}.audit summary:hover{background:#f2f8f5}.audit del{color:#923931}.audit ins{color:#07624f;text-decoration:none}.audit small{display:block}.audit .diff{padding:0 4px 12px;overflow-wrap:anywhere}
 </style>
 <header><div class="row"><svg style="width:35px;height:36px" viewBox="0 0 36 36"><path fill="#057960" d="M1 10L18 1 35 10 18 19Z"/><path fill="#18aa88" d="M1 18l5-3 12 6 12-6 5 3-17 9z"/><path fill="#057960" d="M1 26l5-3 12 6 12-6 5 3-17 9z"/></svg><strong>Project Flow</strong></div><span class="divider"></span><button class="plain" id="works" disabled onclick="projects()"></button><button class="plain right" id="sync" onclick="refresh(true)">Conectando…</button><button hidden class="plain" id="members" onclick="section=0;openAdmin()">Administração</button><button disabled class="plain" id="backup" onclick="dataMenu()" title="Dados e backup"></button><span class="avatar" id="who"></span><a href="/" onclick="exitFlow(event)" id="exit" hidden>Sair</a></header>
 <main><div id="gate"><h2>Project Flow</h2><p id="problem">Carregando obras da equipe…</p><button onclick="refresh(true)">Atualizar</button><a id="signin" href="/" target="_top">Entrar na conta</a></div><button id="legacy" hidden onclick="dataMenu()">Obras locais encontradas · Revisar importação</button><div id="top"></div><div class="row bar" hidden><nav></nav><div class="search right"><input type="search" id="q" placeholder="Buscar projeto..." oninput="draw()"></div><button id="filters" onclick="filterMenu()"></button></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" role="status"></div>
@@ -172,8 +173,8 @@ function reset(){focusId='';owner=filter=$('#q').value='';view=0}
 $('#works').innerHTML=I('works')+' Obras '+I('down');$('#backup').innerHTML=I('save')+'<span class="wide">Backup</span>';$('.search').insertAdjacentHTML('afterbegin',I('search'))
 function draw(){
 w=db.works[db.i];L=schedule(w.list)
-let n=L.filter(x=>x.s===3).length,p=Math.round(n*100/L.length),issues=L.flatMap(pending).length
-$('#top').innerHTML='<div class="row title"><h1>'+E(w.name)+'</h1><button class="plain" aria-label="Renomear obra" onclick="renameWork()">'+I('edit')+'</button><button class="primary right" onclick="edit()">'+I('plus')+' Novo projeto</button></div><div class="row meta summary"><div class="progress"><div style="width:'+p+'%"></div></div><b style="color:#057960">'+p+'%</b> · '+n+' de '+L.length+' etapas concluídas '+(w.demo?'<span class="tag gray">Demonstração</span>':'')+'</div>'
+let n=L.filter(x=>x.s===3).length,p=Math.round(n*100/(L.length||1)),issues=L.flatMap(pending).length
+$('#top').innerHTML='<div class="row title"><h1>'+E(w.name)+'</h1><button class="plain" aria-label="Renomear obra" onclick="renameWork()">'+I('edit')+'</button><button class="primary right" onclick="edit()">'+I('plus')+' Novo projeto</button>'+(!L.some(t=>t.budget)?'<button onclick="edit(null,0,true)">+ Orçamento da obra</button>':'')+'</div><div class="row meta summary"><div class="progress"><div style="width:'+p+'%"></div></div><b style="color:#057960">'+p+'%</b> · '+n+' de '+L.length+' etapas concluídas '+(w.demo?'<span class="tag gray">Demonstração</span>':'')+'</div>'
 $('nav').innerHTML=['Kanban','Gantt','Pendências'].map((t,i)=>'<button class="'+(i===view?'on':'')+'" onclick="view='+i+';draw()">'+I(['board','chart','issue'][i])+t+(i===2?'<span class="count">'+issues+'</span>':'')+'</button>').join('')
 $('#filters').innerHTML=I('filter')+'Filtros'+(owner||filter?' •':'')
 let A=L.filter(x=>(!owner||x.owner===owner)&&(!filter||(filter==='late'?late(x):filter==='blocked'?blocked(x).length:pending(x).length))&&[x.name,x.owner,...x.items.map(i=>i.t)].join(' ').toLowerCase().includes($('#q').value.toLowerCase().trim()))
@@ -182,7 +183,7 @@ $('#content').innerHTML=!A.length?'<p>Nenhum projeto encontrado.</p>':view===1?g
 function card(x){let c=tones[x.type],n=pending(x).length,b=blocked(x).length,initial=x.owner.split(/ +/).slice(0,2).map(a=>a[0]).join('').toUpperCase()
 return '<article tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" draggable="'+(!readOnly)+'"  ondragstart="drag='+x.id+'" ondragend="drag=null;draw()" onclick="edit('+x.id+')"><div class="row"><span class="icon" style="background:'+c+'16;color:'+c+'">'+I(types[x.type])+'</span><span class="code">PF-'+String(x.id+1).padStart(3,'0')+'</span><span class="right muted">'+I('more')+'</span></div><h3>'+E(x.name)+'</h3><div class="meta row '+(late(x)?'late':'')+'">'+I('date')+fmt(x.a)+' – '+fmt(x.b)+(x.reason?'<span class="tag gray" title="'+E(x.reason)+'">Ajustado · '+x.reason.slice(0,2)+'</span>':'')+(n?'<span class="tag">'+I('issue')+n+(n>1?' pendências':' pendência')+'</span>':'')+waits(x)+'</div><div class="person"><span class="avatar" style="color:'+c+';background:'+c+'19">'+E(initial||'?')+'</span>'+E(x.owner||'Sem responsável')+'</div></article>'}
 function validate(x){
-if(x.budget&&x.s&&L.length===1)return 'Cadastre pelo menos um projeto antes de iniciar o orçamento.'
+if(x.budget&&x.s&&!L.some(t=>!t.budget))return 'Cadastre pelo menos um projeto antes de iniciar o orçamento.'
 if(!x.name.trim())return 'Informe o nome do projeto.'
 if(x.b<x.a)return 'O término deve ser igual ou posterior ao início.'
 let unmet=deps(x).filter(y=>invalid(x,y))
@@ -248,11 +249,12 @@ function selectedProject(f,x){
  let detail=f.get('detail').trim()
  return {custom:false,standard:key,detail,name:projectName(key,detail),type:$('#editor').elements.namedItem('type').selectedIndex}
 }
-function edit(id=null,s=0){if(readOnly&&id===null)return;
-let old=get(id),x=old?structuredClone(old):task(Math.max(...L.map(y=>y.id))+1,'','',s,0,7,[],[],8)
+function edit(id=null,s=0,budget=false){if(readOnly&&id===null)return;
+if(budget&&L.some(t=>t.budget))return
+let old=get(id),x=old?structuredClone(old):task(Math.max(-1,...L.map(y=>y.id))+1,budget?'Orçamento da obra':'',budget?'GOO':'',s,0,7,[],[],budget?7:8)
 function reaches(y){return y.id===id||deps(y).some(reaches)}
 let allowed=L.filter(y=>!y.budget&&!reaches(y))
-show(old?'Editar etapa':'Novo projeto','<form id="editor">'+projectFields(x)+'<label>Responsável<input name="owner" list="names" value="'+E(x.owner)+'"></label><datalist id="names">'+L.map(y=>'<option value="'+E(y.owner)+'">').join('')+'</datalist><div class="row"><label class="grow">Situação<select name="state">'+options(states,x.s)+'</select></label><label class="grow">Disciplina<select name="type" '+(x.budget?'disabled':'')+'>'+options(disciplines,x.type).replace('value="7"','value="7" disabled')+'</select></label></div><div class="row"><label class="grow">Início planejado<input type="date" required name="start" max="9999-12-31"></label><label class="grow">Término planejado<input type="date" required name="end" max="9999-12-31"></label></div><label class="row duration">Duração em dias corridos<input name="duration" type="number" min="1" step="1" required></label><div id="forecast" aria-live="polite"></div><fieldset><legend>Dependências</legend><p class="linkhint">Escolha a relação entre cada predecessor e esta etapa. A primeira letra indica o evento do predecessor e a segunda, o desta etapa.'+(x.budget?' O orçamento mantém vínculo com todos os projetos.':'')+'</p>'+(allowed.map(y=>relationMenu(x,y)).join('')||'Sem predecessores disponíveis.')+'</fieldset><label>Pendências</label><div id="items"></div><div class="row"><input id="newitem" class="grow" placeholder="Descrever pendência"><button type="button" id="add">Adicionar</button></div><label>Observações<textarea name="notes">'+E(x.notes)+'</textarea></label><div class="row foot">'+(old&&!x.budget?'<button type="button" class="plain late" id="remove">Excluir</button>':'')+'<button class="primary right">Salvar</button></div></form>')
+show(old?'Editar etapa':'Novo projeto','<form id="editor">'+projectFields(x)+'<label>Responsável<input name="owner" list="names" value="'+E(x.owner)+'"></label><datalist id="names">'+L.map(y=>'<option value="'+E(y.owner)+'">').join('')+'</datalist><div class="row"><label class="grow">Situação<select name="state">'+options(states,x.s)+'</select></label><label class="grow">Disciplina<select name="type" '+(x.budget?'disabled':'')+'>'+options(disciplines,x.type).replace('value="7"','value="7" disabled')+'</select></label></div><div class="row"><label class="grow">Início planejado<input type="date" required name="start" max="9999-12-31"></label><label class="grow">Término planejado<input type="date" required name="end" max="9999-12-31"></label></div><label class="row duration">Duração em dias corridos<input name="duration" type="number" min="1" step="1" required></label><div id="forecast" aria-live="polite"></div><fieldset><legend>Dependências</legend><p class="linkhint">Escolha a relação entre cada predecessor e esta etapa. A primeira letra indica o evento do predecessor e a segunda, o desta etapa.'+(x.budget?' O orçamento mantém vínculo com todos os projetos.':'')+'</p>'+(allowed.map(y=>relationMenu(x,y)).join('')||'Sem predecessores disponíveis.')+'</fieldset><label>Pendências</label><div id="items"></div><div class="row"><input id="newitem" class="grow" placeholder="Descrever pendência"><button type="button" id="add">Adicionar</button></div><label>Observações<textarea name="notes">'+E(x.notes)+'</textarea></label><div class="row foot">'+(old&&isAdmin?'<button type="button" class="plain late" id="remove">Excluir projeto</button>':'')+'<button class="primary right">Salvar</button></div></form>')
 bindProject(x)
 const readDates=bindDates(x,old,allowed)
 function list(){$('#items').innerHTML=x.items.map((i,j)=>'<div class="row"><label class="grow"><input type="checkbox" '+(i.ok?'checked':'')+'> '+E(i.t)+'</label><button type="button" class="plain" aria-label="Remover pendência">'+I('close')+'</button></div>').join('');$('#items').querySelectorAll('.row').forEach((el,j)=>{el.querySelector('input').onchange=e=>x.items[j].ok=e.target.checked;el.querySelector('button').onclick=()=>{x.items.splice(j,1);list()}})}
@@ -265,7 +267,18 @@ if(readOnly){
 }
 $('#add').onclick=()=>{let v=$('#newitem');if(v.value.trim())x.items.push({t:v.value.trim(),ok:false});v.value='';list()}
 $('#newitem').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#add').click()}}
-if($('#remove'))$('#remove').onclick=()=>{if(L.some(y=>y.budget&&y.s))return fail('Retorne o orçamento para A iniciar antes de excluir.');if(L.some(y=>!y.budget&&y.deps.includes(id)))return fail('Remova as dependências deste projeto primeiro.');if(confirm('Excluir este projeto e suas pendências?')){for(let t of L)if(t.links)delete t.links[id];w.list=L.filter(y=>y.id!==id);reset();save()}}
+if($('#remove'))$('#remove').onclick=()=>{
+ const affected=L.filter(t=>t.id!==id&&(t.budget||t.deps.includes(id)))
+ const note=affected.length?'\n\nOs vínculos com '+affected.map(t=>t.name).join(', ')+' serão removidos. As datas serão recalculadas.':''
+ if(!confirm('Excluir “'+old.name+'” e suas pendências?'+note+'\n\nOs demais projetos serão mantidos.'))return
+ w.list=L.filter(t=>t.id!==id).map(t=>{
+  const copy=structuredClone(t)
+  copy.deps=copy.deps.filter(k=>k!==id)
+  if(copy.links)delete copy.links[id]
+  return copy
+ })
+ reset();save()
+}
 $('#editor').onsubmit=e=>{e.preventDefault();$('#add').click();let f=new FormData(e.target);Object.assign(x,{...selectedProject(f,x),owner:f.get('owner').trim(),notes:f.get('notes'),...readDates()})
 let msg=validate(x);if(msg)return fail(msg)
 try{
@@ -454,6 +467,7 @@ async function refresh(force=false){
   if(token!==generation||!idle())return
 
   const wasReader=readOnly
+  isAdmin=!!info.admin
   readOnly=info.role==='viewer'
   document.body.classList.toggle('reader',readOnly)
   if(wasReader!==readOnly&&w)draw()
@@ -484,6 +498,7 @@ async function writeWork(o,base){
  for(let i=0;i<5;i++){
   try{return {...next,...await api('works',next)}}catch(e){
    if(e.status!==409||!base)throw e
+   if(base.list.some(t=>!o.list.some(y=>y.id===t.id)))throw Error('A obra mudou. Atualize e confirme a exclusão novamente.')
    const latest=(await api('works')).works.find(x=>x.id===base.id)
    next=merge(base,o,latest)
   }
@@ -518,8 +533,8 @@ async function save(){
  }finally{lock(false)}
 }
 const roleNames={admin:'Administrador',editor:'Colaborador',viewer:'Consulta'}
-let panel,section=0,opening=false,readOnly=false
-const when=t=>new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Recife'})
+let panel,section=0,opening=false,readOnly=false,isAdmin=false
+const when=t=>new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'medium',timeZone:'America/Recife'})
 async function openAdmin(change=null){
  if(opening)return
  opening=true
@@ -545,7 +560,7 @@ function renderPanel(){
  show('Administração','<div id="admin"><nav>'+['Usuários','Obras','Histórico',...(hosted&&panel.primary?['E-mail']:[])].map((label,i)=>'<button class="'+(section===i?'on':'')+'" onclick="section='+i+';renderPanel()">'+label+'</button>').join('')+'<button class="right" aria-label="Atualizar painel" title="Atualizar painel" onclick="openAdmin()">↻</button></nav><div id="feedback" role="status"></div><div id="area"></div></div>')
  const area=$('#area')
  if(section===3&&panel.primary&&hosted){setupMail();return}
- const people=[{login:panel.root,name:'Proprietário',role:'admin',active:1,root:true},...panel.members]
+ const people=[{login:panel.root,name:panel.profile?.name||'Proprietário',sector:panel.profile?.sector,role:'admin',active:1,root:true},...panel.members]
  const team=people.filter(m=>m.active)
  const real=db.works.filter(o=>!o.demo)
  const stages=real.flatMap(o=>o.list)
@@ -557,9 +572,9 @@ function renderPanel(){
   const paint=()=>{
    const filter=$('#accountFilter').value,term=$('#lookup').value.toLowerCase().trim()
    $('#roster').innerHTML=people.map((m,i)=>{
-    if(![m.name,m.login,roleNames[m.role]].join(' ').toLowerCase().includes(term)||(filter&&!(filter==='active'?m.active:filter==='inactive'?!m.active:m.role===filter)))return ''
+    if(![m.name,m.login,m.sector,roleNames[m.role]].join(' ').toLowerCase().includes(term)||(filter&&!(filter==='active'?m.active:filter==='inactive'?!m.active:m.role===filter)))return ''
     const protectedUser=m.root||m.login===panel.login||(!panel.primary&&m.role==='admin')
-    return '<div class="member"><div><b>'+E(m.name||m.login)+(m.login===panel.login?' (você)':'')+'</b>'+(m.name?'<small>'+E(m.login)+'</small>':'')+'</div><div>'+roleNames[m.role]+'<small class="'+(m.active?'ok':'late')+'">'+(m.active?'Ativo':'Suspenso')+'</small></div><div class="row">'+(protectedUser?'<span class="muted">'+I('lock')+'</span>':'<button onclick="personForm('+(i-1)+')">Editar</button><button onclick="accountAction('+(i-1)+',this)" data-op="'+(m.active?'suspend':'activate')+'">'+(m.active?'Suspender':'Reativar')+'</button>')+'</div></div>'
+    return '<div class="member"><div><b>'+E(m.name||m.login)+(m.login===panel.login?' (você)':'')+'</b>'+(m.name?'<small>'+E(m.login)+'</small>':'')+'<small>'+E(m.sector||'Setor não informado')+'</small></div><div>'+roleNames[m.role]+'<small class="'+(m.active?'ok':'late')+'">'+(m.active?'Ativo':'Suspenso')+'</small></div><div class="row">'+(m.root&&panel.primary?'<button onclick="personForm(-1)">Editar perfil</button>':protectedUser?'<span class="muted">'+I('lock')+'</span>':'<button onclick="personForm('+(i-1)+')">Editar</button><button onclick="accountAction('+(i-1)+',this)" data-op="'+(m.active?'suspend':'activate')+'">'+(m.active?'Suspender':'Reativar')+'</button>')+'</div></div>'
    }).join('')||'<p>Nenhum usuário encontrado.</p>'
   }
   $('#lookup').oninput=$('#accountFilter').onchange=paint;paint()
@@ -568,31 +583,93 @@ function renderPanel(){
   const paint=()=>{$('#roster').innerHTML=db.works.map((o,i)=>{
    if(!o.name.toLowerCase().includes($('#lookup').value.toLowerCase().trim()))return ''
    const done=o.list.filter(t=>t.s===3).length
-   return '<button class="workline" onclick="db.i='+i+';reset();save()"><span class="grow"><b>'+E(o.name)+(o.demo?' · Exemplo':'')+'</b><small>'+done+' de '+o.list.length+' etapas concluídas · '+o.list.flatMap(pending).length+' pendências · '+o.list.filter(late).length+' em atraso</small><small>Última edição por '+E(o.author)+' em '+when(o.updated)+'</small></span><b>'+Math.round(100*done/o.list.length)+'%</b></button>'
+   return '<button class="workline" onclick="db.i='+i+';reset();save()"><span class="grow"><b>'+E(o.name)+(o.demo?' · Exemplo':'')+'</b><small>'+done+' de '+o.list.length+' etapas concluídas · '+o.list.flatMap(pending).length+' pendências · '+o.list.filter(late).length+' em atraso</small><small>Última edição por '+E(o.author)+' em '+when(o.updated)+'</small></span><b>'+Math.round(100*done/(o.list.length||1))+'%</b></button>'
   }).join('')||'<p>Nenhuma obra encontrada.</p>'}
   $('#lookup').oninput=paint;paint()
  }else{
-  area.innerHTML='<p class="meta">Últimos 100 registros de acesso concedido, alterações de usuários e gravações de obras. Horário de Recife.</p><div class="row">'+findBox+'</div><div id="roster"></div>'
-  const paint=()=>{$('#roster').innerHTML=panel.events.filter(e=>[e.actor,e.target,e.action].join(' ').toLowerCase().includes($('#lookup').value.toLowerCase().trim())).map(e=>'<div class="history"><div><b>'+E(e.action)+'</b><small>'+E(e.target)+'</small></div><div>'+E(e.actor)+'<small>'+when(e.created)+'</small></div></div>').join('')||'<p>Nenhum registro encontrado.</p>'}
-  $('#lookup').oninput=paint;paint()
+  historyView(area,findBox)
+
  }
  $('#modal').scrollTop=0
 }
+function historyView(area,findBox){
+ area.innerHTML='<p class="meta">Horário de Recife. Abra um registro para comparar os valores. A pesquisa considera os registros carregados.</p>'+findBox+'<div id="roster"></div><button id="older">Carregar registros anteriores</button>'
+ const box=$('#lookup'),rows=$('#roster'),more=$('#older'),page=panel
+ function paint(){
+  const term=box.value.trim().toLowerCase()
+  rows.innerHTML=page.events.filter(e=>[e.actor,e.target,e.action,when(e.created)].join(' ').toLowerCase().includes(term)).map(e=>{
+   const title='<div><b>'+E(e.action)+'</b><small>'+E(e.target)+'</small></div><div>'+E(e.actor)+'<small>'+when(e.created)+'</small></div>'
+   return e.detailed?'<details class="audit"><summary class="history">'+title+'</summary><div class="diff" data-event="'+e.id+'"></div></details>':'<div class="history">'+title+'<small>Registro anterior, sem detalhes.</small></div>'
+  }).join('')||'<p>Nenhum registro encontrado.</p>'
+  for(const item of rows.querySelectorAll('details'))item.ontoggle=async()=>{
+   const el=item.querySelector('.diff')
+   if(!item.open||el.dataset.loaded)return
+   el.textContent='Carregando…'
+   try{
+    const {detail}=await api('team?event='+el.dataset.event)
+    el.innerHTML=auditDiff(...detail)
+    el.dataset.loaded='1'
+   }catch(err){el.textContent=err.message}
+  }
+  more.hidden=!page.more
+ }
+ box.oninput=paint
+ more.onclick=async()=>{
+  more.disabled=true
+  try{
+   const data=await api('team?before='+page.events.at(-1).id)
+   page.events.push(...data.events);page.more=data.more;paint()
+  }catch(err){more.textContent='Falha ao carregar. Tentar novamente'}
+  finally{more.disabled=false}
+ }
+ paint()
+}
+function auditDiff(a,b){
+ const labels={name:'Nome',role:'Perfil',active:'Acesso',sector:'Setor',login:'Conta',s:'Situação',owner:'Responsável',a:'Início previsto',b:'Término previsto',planA:'Início planejado',planB:'Término planejado',reason:'Ajuste',notes:'Observações',items:'Pendências',deps:'Predecessores',links:'Relações',type:'Disciplina',budget:'Orçamento',detail:'Complemento',standard:'Padrão',custom:'Personalizado',demo:'Demonstração'}
+ const code=id=>'PF-'+String(+id+1).padStart(3,'0')
+ function format(k,v){
+  if(v==null||v==='')return '—'
+  if(k==='s')return states[v]
+  if(k==='active')return v?'Ativo':'Suspenso'
+  if(k==='role')return roleNames[v]
+  if(k==='type')return disciplines[v]
+  if(k==='items')return v.map(i=>(i.ok?'✓ ':'○ ')+i.t).join('\n')||'—'
+  if(k==='links')return Object.entries(v).map(([id,rel])=>code(id)+' '+rel).join(', ')||'—'
+  if(k==='deps')return v.map(code).join(', ')||'—'
+  if(['a','b','planA','planB'].includes(k))return br(v)
+  if(typeof v==='boolean')return v?'Sim':'Não'
+  return typeof v==='object'?JSON.stringify(v):v
+ }
+ function compare(x,y){
+  return Object.keys(labels).filter(k=>!same(x?.[k],y?.[k])).map(k=>'<p><b>'+labels[k]+'</b><br><del>'+E(format(k,x?.[k]))+'</del> → <ins>'+E(format(k,y?.[k]))+'</ins></p>').join('')
+ }
+ let html=compare(a,b)
+ const from=new Map((a?.list||[]).map(t=>[t.id,t])),to=new Map((b?.list||[]).map(t=>[t.id,t]))
+ for(const id of new Set([...from.keys(),...to.keys()])){
+  const x=from.get(id),y=to.get(id)
+  html+='<article><b>'+(!y?'Excluído':!x?'Incluído':'Alterado')+' · '+code(id)+' · '+E((y||x).name)+'</b>'+compare(x,y)+'</article>'
+ }
+ if(a?.order&&b?.order&&a.order.length===b.order.length&&!same(a.order,b.order))html+='<p>Ordem dos projetos · '+a.order.map(code).join(', ')+' → '+b.order.map(code).join(', ')+'</p>'
+ return html||'Gravação sem mudança nos campos exibidos.'
+}
+
 function accountAction(i,button){
  const m=panel.members[i],action=button.dataset.op
  if(confirm(button.textContent+' o acesso de '+m.login+'?'))openAdmin({account:m.login,action,revision:m.revision})
 }
 function personForm(i){
- const m=panel.members[i],email=true
- show(m?'Editar usuário':'Novo usuário','<form id="personEditor"><label>Nome (opcional)<input name="display" maxlength="100" value="'+E(m?.name||'')+'"></label><label>'+(email?'E-mail de acesso':'E-mail cadastrado')+'<input name="account" required maxlength="254" '+(email?'type="email"':'inputmode="numeric" pattern="[0-9]{1,20}"')+' value="'+E(m?.login||'')+'" '+(m?'readonly':'')+'></label><label>Perfil<select name="role">'+Object.entries(roleNames).filter(([k])=>panel.primary||k!=='admin').map(([k,label])=>'<option value="'+k+'" '+(k===(m?.role||'editor')?'selected':'')+'>'+label+'</option>').join('')+'</select></label><p id="scope" class="meta"></p>'+(m?'<p class="meta">Cadastro em '+when(m.created)+' · '+(m.active?'Ativo':'Suspenso')+'</p>':'')+'<div class="row foot">'+(m?'<button type="button" class="late" data-op="remove" onclick="accountAction('+i+',this)">Remover</button>':'')+'<button type="button" class="right" onclick="renderPanel()">Cancelar</button><button class="primary">Salvar</button></div></form>')
+ const profile=i===-1
+ const m=profile?{login:panel.root,revision:0,...panel.profile,role:'admin'}:panel.members[i],email=true
+ show(m?'Editar usuário':'Novo usuário','<form id="personEditor"><label>Nome (opcional)<input name="display" maxlength="100" value="'+E(m?.name||'')+'"></label><label>Setor<input name="sector" maxlength="120" placeholder="Ex.: Gerência de Orçamentos de Obras" value="'+E(m?.sector||'')+'"></label><label>'+(email?'E-mail de acesso':'E-mail cadastrado')+'<input name="account" required maxlength="254" '+(email?'type="email"':'inputmode="numeric" pattern="[0-9]{1,20}"')+' value="'+E(m?.login||'')+'" '+(m?'readonly':'')+'></label><label>Perfil<select name="role">'+Object.entries(roleNames).filter(([k])=>panel.primary||k!=='admin').map(([k,label])=>'<option value="'+k+'" '+(k===(m?.role||'editor')?'selected':'')+'>'+label+'</option>').join('')+'</select></label><p id="scope" class="meta"></p>'+(m&&!profile?'<p class="meta">Cadastro em '+when(m.created)+' · '+(m.active?'Ativo':'Suspenso')+'</p>':'')+'<div class="row foot">'+(m&&!profile?'<button type="button" class="late" data-op="remove" onclick="accountAction('+i+',this)">Remover</button>':'')+'<button type="button" class="right" onclick="renderPanel()">Cancelar</button><button class="primary">Salvar</button></div></form>')
  const f=$('#personEditor'),r=f.elements.namedItem('role')
- r.onchange=()=>$('#scope').textContent=({admin:'Edita todas as obras, consulta o histórico e gerencia colaboradores e leitores. Só o proprietário gerencia administradores.',editor:'Pode consultar, criar, editar e exportar todas as obras e excluir projetos.',viewer:'Pode consultar todas as obras e pendências. A edição, a importação e o botão de backup ficam desativados.'})[r.value]
+ r.disabled=profile
+ r.onchange=()=>$('#scope').textContent=({admin:'Edita todas as obras, exclui projetos, consulta o histórico e gerencia colaboradores e leitores. Só o proprietário gerencia administradores.',editor:'Pode consultar, criar, editar e exportar todas as obras. A exclusão de projetos é reservada à administração.',viewer:'Pode consultar todas as obras e pendências. A edição, a importação e o botão de backup ficam desativados.'})[r.value]
  r.onchange()
  f.onsubmit=e=>{
   e.preventDefault()
   if(r.value==='admin'&&m?.role!=='admin'&&!confirm('Conceder privilégios administrativos a esta conta?'))return
   const values=new FormData(f)
-  openAdmin({action:m?'update':'add',revision:m?.revision,account:values.get('account'),name:values.get('display'),role:r.value})
+  openAdmin({action:profile?'profile':m?'update':'add',sector:values.get('sector'),revision:m?.revision,account:values.get('account'),name:values.get('display'),role:r.value})
  }
 }
 async function importWorks(obj,legacy=false){

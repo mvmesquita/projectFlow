@@ -1,3 +1,4 @@
+import {auditSchema,profileSchema} from './lib/audit.mjs'
 import page from './project.html'
 import {gate} from './lib/mail.mjs'
 import {team} from './lib/team.mjs'
@@ -14,6 +15,12 @@ async function initialize(db) {
   if (ready) return
   const found = await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='mail_proofs'").first()
   if (!found) await db.batch(schema.map(sql => db.prepare(sql)))
+  await db.batch([db.prepare(auditSchema),db.prepare(profileSchema)])
+  const hasSector=async()=> (await db.prepare('PRAGMA table_info(members)').all()).results.some(c=>c.name==='sector')
+  if (!await hasSector()) {
+    try { await db.prepare("ALTER TABLE members ADD COLUMN sector TEXT NOT NULL DEFAULT ''").run() }
+    catch (err) { if (!await hasSector()) throw err }
+  }
   ready = true
 }
 export default {
