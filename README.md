@@ -2,7 +2,17 @@
 
 Gestão de obras e projetos de engenharia em equipe. Inclui Kanban, Gantt, catálogo de disciplinas, pendências, vínculos TI, II, TT e IT e reprogramação do orçamento.
 
-## Executar a versão independente
+## Publicar na Cloudflare com banco D1
+
+1. Em **Workers & Pages**, crie um Worker importando o repositório do GitHub. Autorize apenas o repositório escolhido. Use a branch `main`, nome `project-flow`, raiz do repositório, sem comando de build e comando de implantação `npx wrangler@4.92.0 deploy`. Desative builds de outras branches.
+2. O Wrangler provisiona o banco `project-flow-db` com vínculo `DB`. Confira o vínculo em **Bindings**. O Worker cria as tabelas na primeira chamada à API com a configuração completa.
+3. Em **Settings > Variables and Secrets**, adicione três valores do tipo **Secret** no ambiente de execução. Use `FLOW_ADMIN` para o e-mail do proprietário, `MAIL_FROM` para o remetente verificado na Brevo e `BREVO_API_KEY` para uma chave válida da Brevo. Salve e implante. Nunca inclua esses valores no código, nos logs ou em mensagens.
+4. Abra o endereço HTTPS exibido no painel. Solicite o código do proprietário, verifique o login e cadastre a equipe. Teste os perfis antes de inserir dados reais. A tela inicial é pública e as APIs de dados exigem sessão. Não há login intermediário do ChatGPT.
+5. O banco começa vazio. Para transferir obras, combine uma pausa nas edições, exporte o backup de origem e importe uma única vez no destino. Confira contagens, pendências e cronogramas. Contas, histórico de auditoria e sessões não são transferidos pelo JSON. Mantenha a origem até concluir a conferência.
+
+Use conta protegida com autenticação em dois fatores. Monitore as cotas de requisições e D1, especialmente com várias abas abertas. Mantenha backups separados e protegidos. Antes do uso institucional, valide o ambiente com a equipe de TI responsável.
+
+## Executar em servidor Node.js
 
 Use Node.js 24 ou superior em um servidor com armazenamento persistente. O aplicativo usa os módulos nativos do Node. Para validar as regras localmente, execute `npm test`. Os testes usam um banco temporário em memória.
 
@@ -52,4 +62,4 @@ O menu **Backup** exporta obras em JSON. A importação cria cópias compartilha
 
 ## Hospedagem
 
-O GitHub armazena o código. A aplicação exige um processo Node com banco SQLite e não funciona sozinha no GitHub Pages. Use uma única instância com volume persistente para o banco e seus arquivos auxiliares. Em produção, configure HTTPS com proxy reverso, defina BASE_URL com a origem HTTPS sem caminho, preserve o cabeçalho Origin e mantenha o banco e as variáveis de ambiente fora da pasta pública. Instalações em servidores diferentes têm bases independentes.
+O GitHub armazena o código. O GitHub Pages sozinho não executa as APIs. As orientações seguintes são específicas da opção Node.js. Use uma única instância com volume persistente para o banco e seus arquivos auxiliares. Em produção, configure HTTPS com proxy reverso, defina BASE_URL com a origem HTTPS sem caminho, preserve o cabeçalho Origin e mantenha o banco e as variáveis de ambiente fora da pasta pública. Instalações em servidores diferentes têm bases independentes.

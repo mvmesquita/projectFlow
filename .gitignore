@@ -7,3 +7,10 @@ data/
 *.log
 *.pem
 *.key
+
+.env*
+.dev.vars*
+.wrangler/
+node_modules/
+*.sqlite*
+*.db*
