@@ -21,7 +21,21 @@ PORT=3000
 ```
 
 4. Execute `node --env-file=.env server.mjs` ou `npm start` com as variáveis já definidas. Entre pelo GitHub. O servidor cria as tabelas e o primeiro acesso autorizado carrega uma obra fictícia.
-5. No menu **Usuários**, cadastre o ID numérico de cada integrante. A pessoa entra pela mesma URL com sua conta GitHub. O administrador pode remover acessos a qualquer momento. Todos os integrantes podem consultar, alterar e exportar todas as obras. Apenas o administrador gerencia usuários.
+5. Abra **Administração**, escolha **Usuários** e clique em **Novo usuário**. Informe o ID numérico da conta GitHub e o perfil. O cadastro não envia convites. A pessoa acessa a mesma URL e entra com a conta cadastrada.
+
+## Administração
+
+A conta indicada em `FLOW_ADMIN` é a proprietária. Só ela pode cadastrar, alterar ou remover outros administradores. O painel protege a conta proprietária e impede que o administrador suspenda a própria conta.
+
+| Perfil | Permissões |
+| --- | --- |
+| Administrador | Gerencia colaboradores e leitores, visualiza os indicadores e o histórico, além de editar as obras. |
+| Colaborador | Consulta, cria, altera, importa e exporta obras. Pode excluir projetos. |
+| Consulta | Visualiza todas as obras e pendências. O servidor bloqueia gravações. |
+
+**Suspender** interrompe o acesso à API até a reativação. **Remover** exclui apenas o cadastro de acesso. As obras permanecem na base. Ao atualizar uma instalação existente, os membros atuais mantêm o perfil de colaborador.
+
+A aba **Obras** consolida atrasos e pendências, excluindo demonstrações dos totais. A aba **Histórico** exibe os últimos 100 eventos de gestão da equipe e salvamento de obras registrados desde a instalação deste módulo. O histórico não armazena versões integrais de documentos nem registra cada consulta.
 
 ## Operação da equipe
 
