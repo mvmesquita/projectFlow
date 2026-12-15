@@ -50,9 +50,10 @@ dialog:has(#admin){width:min(860px,96vw);max-height:90vh}
 #feedback,.ok{color:#057960}
 #feedback:not(:empty){margin:10px 0}
 @media(max-width:660px){.member{grid-template-columns:1fr 105px}.member .row{grid-column:1/-1;justify-content:flex-start}.stats>div{padding:8px}#admin .stats{gap:6px}#admin nav{gap:10px}#admin nav button{font-size:13px}.stats small{font-size:12px}#admin input{flex-basis:100%}}
+#gate input[readonly]{background:#f2f6f6}#gate button:disabled{opacity:.65;cursor:default}#gate .row{gap:8px}#gate p{line-height:1.5}#pinForm input,#enable input{font-size:22px;letter-spacing:6px}#admin nav{flex-wrap:wrap}.instructions{font-size:14px;line-height:1.7;padding-left:22px}.instructions a{color:#006550}#provider,#enable{max-width:500px}
 </style>
-<header><div class="row"><svg style="width:35px;height:36px" viewBox="0 0 36 36"><path fill="#057960" d="M1 10L18 1 35 10 18 19Z"/><path fill="#18aa88" d="M1 18l5-3 12 6 12-6 5 3-17 9z"/><path fill="#057960" d="M1 26l5-3 12 6 12-6 5 3-17 9z"/></svg><strong>Project Flow</strong></div><span class="divider"></span><button class="plain" id="works" disabled onclick="projects()"></button><button class="plain right" id="sync" onclick="refresh(true)">Conectando…</button><button hidden class="plain" id="members" onclick="section=0;openAdmin()">Administração</button><button disabled class="plain" id="backup" onclick="dataMenu()" title="Dados e backup"></button><span class="avatar" id="who"></span><a href="/logout" id="exit" hidden>Sair</a></header>
-<main><div id="gate"><h2>Project Flow</h2><p id="problem">Carregando obras da equipe…</p><button onclick="refresh(true)">Atualizar</button><a id="signin" href="/login" target="_top">Entrar com GitHub</a></div><button id="legacy" hidden onclick="dataMenu()">Obras locais encontradas · Revisar importação</button><div id="top"></div><div class="row bar" hidden><nav></nav><div class="search right"><input type="search" id="q" placeholder="Buscar projeto..." oninput="draw()"></div><button id="filters" onclick="filterMenu()"></button></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" role="status"></div>
+<header><div class="row"><svg style="width:35px;height:36px" viewBox="0 0 36 36"><path fill="#057960" d="M1 10L18 1 35 10 18 19Z"/><path fill="#18aa88" d="M1 18l5-3 12 6 12-6 5 3-17 9z"/><path fill="#057960" d="M1 26l5-3 12 6 12-6 5 3-17 9z"/></svg><strong>Project Flow</strong></div><span class="divider"></span><button class="plain" id="works" disabled onclick="projects()"></button><button class="plain right" id="sync" onclick="refresh(true)">Conectando…</button><button hidden class="plain" id="members" onclick="section=0;openAdmin()">Administração</button><button disabled class="plain" id="backup" onclick="dataMenu()" title="Dados e backup"></button><span class="avatar" id="who"></span><a href="/" onclick="exitFlow(event)" id="exit" hidden>Sair</a></header>
+<main><div id="gate"><h2>Project Flow</h2><p id="problem">Carregando obras da equipe…</p><button onclick="refresh(true)">Atualizar</button><a id="signin" href="/" target="_top">Entrar na conta</a></div><button id="legacy" hidden onclick="dataMenu()">Obras locais encontradas · Revisar importação</button><div id="top"></div><div class="row bar" hidden><nav></nav><div class="search right"><input type="search" id="q" placeholder="Buscar projeto..." oninput="draw()"></div><button id="filters" onclick="filterMenu()"></button></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" role="status"></div>
 <script>
 const $=s=>document.querySelector(s),paths={
 works:'M2 21h20M4 21V4h10v17M14 9h6v12M7 8h3M7 12h3M7 16h3',down:'M6 9l6 6 6-6',save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',plus:'M5 12h14M12 5v14',board:'M3 4h18v16H3zM9 4v16M15 4v16',chart:'M3 3v18h18M7 6h6m-3 5h8m-4 5h7',issue:'M12 3a9 9 0 1 0 .01 0M12 8v5m0 3v.1',search:'M10 3a7 7 0 1 0 .01 0M15 15l6 6',filter:'M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z',date:'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18',more:'M5 12h.2m6.8 0h.2m6.8 0h.2',lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',circle:'M12 3a9 9 0 1 0 .01 0',doing:'M12 3a9 9 0 1 0 .01 0M12 3v9h9',eye:'M2 12Q12 -3 22 12Q12 27 2 12M12 9a3 3 0 1 0 .01 0',done:'M12 3a9 9 0 1 0 .01 0M8 12l3 3 5-6',bolt:'M14 2L4 14h7l-1 8 10-13h-7z',water:'M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2M9 15q0 3 3 3',cube:'M12 2L3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10',layers:'M12 3L2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5',calc:'M5 2h14v20H5zM8 6h8M9 11h1m4 0h1m-6 4h1m4 0h1m-6 4h1m4 0h1',plan:'M3 3h18v18H3zM3 13h7V3m0 10v3m5-6h6',wind:'M2 8h10a3 3 0 1 0-3-3M3 12h16a2 2 0 1 0-2-2M5 16h8a3 3 0 1 1-3 3',fire:'M12 2Q21 10 20 15a8 8 0 0 1-16 0q0-4 4-7l1 5Q14 10 12 2Z',close:'M6 6l12 12M18 6L6 18',edit:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4'}
@@ -308,7 +309,7 @@ return legend+pick+report+'<p class="meta">Etapas em ordem de início previsto. 
 function filterMenu(){show('Filtros','<label>Responsável<select id="person"><option value="">Todos</option>'+[...new Set(L.map(x=>x.owner).filter(Boolean))].map(n=>'<option '+(n===owner?'selected':'')+'>'+E(n)+'</option>').join('')+'</select></label><label>Condição<select id="condition"><option value="">Todas</option><option value="late">Em atraso</option><option value="blocked">Aguardando outros projetos</option><option value="pending">Com pendências abertas</option></select></label><div class="row foot"><button id="clear">Limpar</button><button class="primary right" id="apply">Aplicar</button></div>');$('#condition').value=filter;$('#clear').onclick=()=>{owner=filter=$('#q').value='';save()};$('#apply').onclick=()=>{owner=$('#person').value;filter=$('#condition').value;save()}}
 function projects(){show('Obras',db.works.map((o,i)=>'<button style="margin-top:10px;width:100%" onclick="db.i='+i+';reset();save()">'+I('works')+E(o.name)+(o.demo?' (exemplo)':'')+'</button>').join('')+'<button class="primary foot" onclick="renameWork(true)">+ Nova obra</button>')}
 function renameWork(create=false){if(readOnly)return;show(create?'Nova obra':'Renomear obra','<form><label>Nome da obra<input required maxlength="100" value="'+(create?'':E(w.name))+'"></label><button class="primary foot">Salvar</button></form>');$('form').onsubmit=e=>{e.preventDefault();let name=$('form input').value.trim();if(!name)return fail('Informe um nome.');if(create){db.i=db.works.push({name,list:[task(0,'Orçamento da obra','GOO',0,14,21,[],[],7)]})-1;reset()}else w.name=name;save()}}
-let snapshot,version=null,busy=false,generation=0,fetching=false,disconnected=false,github=false
+let snapshot,version=null,busy=false,generation=0,fetching=false,disconnected=false,hosted=false
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 function comparable(t){
  if(!t)return null
@@ -350,10 +351,73 @@ function merge(base,local,remote){
  schedule(result.list)
  return result
 }
+let mailTimer
+function startCountdown(button){
+ clearInterval(mailTimer)
+ const limit=Date.now()+60000
+ button.disabled=true
+ const tick=()=>{
+  let seconds=Math.ceil((limit-Date.now())/1000)
+  if(seconds<=0||!button.isConnected){clearInterval(mailTimer);button.disabled=false;button.textContent='Reenviar código';return}
+  button.textContent='Reenviar em '+seconds+' s'
+ }
+ tick();mailTimer=setInterval(tick,1000)
+}
+function loginMail(email){
+ if($('#emailForm'))return
+ const gate=$('#gate')
+ gate.innerHTML='<h2>Entrar no Project Flow</h2><p class="meta">Use o e-mail cadastrado pelo administrador.</p><form id="emailForm"><label>E-mail cadastrado<input type="email" name="address" required maxlength="254" autocomplete="email" value="'+E(email||'')+'" '+(email?'readonly':'')+'></label><button class="primary foot">Enviar código</button></form><p id="notice" role="status"></p><form id="pinForm" hidden><label>Código de 6 dígitos<input inputmode="numeric" pattern="[0-9]{6}" required maxlength="6" autocomplete="one-time-code"></label><button class="primary foot">Entrar</button></form><div class="row"><button id="again" hidden>Reenviar código</button><button class="plain" id="restart" hidden>Trocar e-mail</button></div>'
+ const form=$('#emailForm'),pin=$('#pinForm'),again=$('#again'),note=$('#notice'),address=form.elements.namedItem('address')
+ function error(e){note.textContent=e.message;note.className='error'}
+ async function send(){
+  gate.inert=true
+  try{
+   await api('mail',{action:'send',email:address.value})
+   address.readOnly=true;form.querySelector('button').hidden=true;again.hidden=false;pin.hidden=false;$('#restart').hidden=!!email
+   note.textContent='Se a conta estiver ativa, o código chegará em seu e-mail. Ele vale por 5 minutos. Confira também o spam.'
+   note.className='meta';startCountdown(again);pin.querySelector('input').value=''
+  }catch(e){error(e)}finally{gate.inert=false;if(!pin.hidden)pin.querySelector('input').focus()}
+ }
+ form.onsubmit=e=>{e.preventDefault();if(pin.hidden)send()}
+ again.onclick=send
+ $('#restart').onclick=()=>location.reload()
+ pin.onsubmit=async e=>{
+  e.preventDefault();gate.inert=true
+  try{await api('mail',{action:'verify',email:address.value,code:pin.querySelector('input').value});location.reload()}
+  catch(err){error(err);gate.inert=false}
+ }
+}
+async function exitFlow(e){
+ e.preventDefault()
+ try{await api('mail',{action:'logout'});location.assign(hosted?'/signout-with-chatgpt?return_to=/':'/')}catch{toast('Não foi possível sair. Tente novamente.')}
+}
+async function setupMail(){
+ const area=$('#area')
+ try{
+  const cfg=await api('mail')
+  if(!area.isConnected)return
+  area.innerHTML='<h3>Login por código de e-mail</h3><p class="meta">'+(cfg.sender?'Ativo · '+E(cfg.sender):'Aguardando configuração. O acesso atual permanece até a confirmação do teste.')+'</p><p class="meta">A verificação ocorre após entrar no site privado. Apenas a conta proprietária pode alterar o remetente.</p><ol class="instructions"><li><a href="https://app.brevo.com/" target="_blank" rel="noopener">Acesse o Brevo</a> e <a href="https://help.brevo.com/hc/pt/articles/208836149" target="_blank" rel="noopener">verifique o remetente</a>.</li><li><a href="https://help.brevo.com/hc/pt/articles/40159485019794" target="_blank" rel="noopener">Crie uma chave de API</a> e informe-a abaixo. Não use a senha do e-mail.</li><li>Confirme o código enviado a <b>'+E(cfg.email)+'</b> para ativar o envio.</li></ol><form id="provider"><label>E-mail remetente verificado<input type="email" required name="sender" value="'+E(cfg.sender)+'"></label><label>Chave de API do Brevo<input type="password" required minlength="15" maxlength="500" name="secret" autocomplete="new-password"></label><button class="primary foot">Enviar teste</button></form><form id="enable" hidden><label>Código recebido pelo proprietário<input inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label><button class="primary foot">Confirmar e ativar</button></form>'
+  const f=$('#provider'),verify=$('#enable')
+  f.onsubmit=async e=>{
+   e.preventDefault();area.inert=true;$('#modal .error').textContent=''
+   try{
+    await api('mail',{action:'test',sender:f.elements.namedItem('sender').value,key:f.elements.namedItem('secret').value})
+    f.elements.namedItem('secret').value='';verify.hidden=false
+    $('#feedback').textContent='Teste solicitado. O código vale por 5 minutos.'
+   }catch(err){fail(err.message)}finally{area.inert=false;if(!verify.hidden)verify.querySelector('input').focus()}
+  }
+  verify.onsubmit=async e=>{
+   e.preventDefault();area.inert=true
+   try{$('#modal .error').textContent='';await api('mail',{action:'activate',code:verify.querySelector('input').value});await setupMail();$('#feedback').textContent='Login por código ativado.'}
+   catch(err){fail(err.message)}finally{area.inert=false}
+  }
+ }catch(e){fail(e.message)}
+}
+
 async function api(path,body){
  const res=await fetch('/api/'+path,{method:body?'POST':'GET',cache:'no-store',headers:{'X-Flow':'1','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)})
  const data=await res.json().catch(()=>null)
- if(!res.ok||!data)throw Object.assign(Error(data?.error||'Servidor indisponível. Tente novamente.'),{status:res.status})
+ if(!res.ok||!data)throw Object.assign(Error(data?.error||'Servidor indisponível. Tente novamente.'),{status:res.status,mail:data?.mail,email:data?.email})
  return data
 }
 function statusText(label,error=false){let el=$('#sync');el.textContent=label;el.classList.toggle('late',error);el.title=w?.author?'Última edição de '+w.author+' em '+new Date(w.updated).toLocaleString('pt-BR'):label}
@@ -369,6 +433,7 @@ function adopt(works,id){
 function localValue(key){try{return localStorage.getItem(key)}catch{return null}}
 function idle(){return !busy&&!$('#modal').open&&drag==null}
 function showGate(message){
+ if(!snapshot&&$('#emailForm'))return
  snapshot=null;db={i:0,works:[]};w=L=null;$('#modal').close()
  $('#top').innerHTML='';$('#content').innerHTML='';$('.bar').hidden=true
  $('#gate').hidden=false;$('#legacy').hidden=true;$('#who').textContent='';$('#who').title='';$('#problem').textContent=message;$('#works').disabled=$('#backup').disabled=true;$('#members').hidden=true
@@ -387,7 +452,7 @@ async function refresh(force=false){
    info=await api('works')
   }
   if(token!==generation||!idle())return
-  github=info.mode==='github'
+
   const wasReader=readOnly
   readOnly=info.role==='viewer'
   document.body.classList.toggle('reader',readOnly)
@@ -396,7 +461,7 @@ async function refresh(force=false){
   $('#members').hidden=!info.admin
   $('#who').textContent=info.user.split(/ +/).slice(0,2).map(n=>n[0]).join('').toUpperCase()
   $('#who').title=info.user
-  $('#exit').hidden=!github
+  $('#exit').hidden=false
   $('#gate').hidden=true;$('.bar').hidden=false;$('#works').disabled=$('#backup').disabled=false
   if(info.works){
    const current=w?.id||localValue('flowSelection')
@@ -409,7 +474,7 @@ async function refresh(force=false){
  }catch(e){
   if(token!==generation)return
   disconnected=true
-  if(!snapshot||[401,403].includes(e.status)){showGate(e.message);version=null}
+  if(!snapshot||[401,403].includes(e.status)){showGate(e.message);version=null;if(e.mail)loginMail(e.email)}
   else statusText('Sem conexão',true)
  }finally{fetching=false}
 }
@@ -477,8 +542,9 @@ async function openAdmin(change=null){
  }finally{opening=false;modal.inert=false}
 }
 function renderPanel(){
- show('Administração','<div id="admin"><nav>'+['Usuários','Obras','Histórico'].map((label,i)=>'<button class="'+(section===i?'on':'')+'" onclick="section='+i+';renderPanel()">'+label+'</button>').join('')+'<button class="right" aria-label="Atualizar painel" title="Atualizar painel" onclick="openAdmin()">↻</button></nav><div id="feedback" role="status"></div><div id="area"></div></div>')
+ show('Administração','<div id="admin"><nav>'+['Usuários','Obras','Histórico',...(hosted&&panel.primary?['E-mail']:[])].map((label,i)=>'<button class="'+(section===i?'on':'')+'" onclick="section='+i+';renderPanel()">'+label+'</button>').join('')+'<button class="right" aria-label="Atualizar painel" title="Atualizar painel" onclick="openAdmin()">↻</button></nav><div id="feedback" role="status"></div><div id="area"></div></div>')
  const area=$('#area')
+ if(section===3&&panel.primary&&hosted){setupMail();return}
  const people=[{login:panel.root,name:'Proprietário',role:'admin',active:1,root:true},...panel.members]
  const team=people.filter(m=>m.active)
  const real=db.works.filter(o=>!o.demo)
@@ -487,7 +553,7 @@ function renderPanel(){
  const findBox='<input id="lookup" type="search" class="grow" placeholder="Pesquisar…" aria-label="Pesquisar no painel">'
  if(section===0){
   area.innerHTML=metrics([['Contas ativas',team.length],['Administradores',team.filter(m=>m.role==='admin').length],['Suspensas',people.length-team.length]])+
-   '<div class="row">'+findBox+'<select id="accountFilter" aria-label="Filtrar usuários"><option value="">Todos</option><option value="active">Ativos</option><option value="inactive">Suspensos</option><option value="admin">Administradores</option><option value="editor">Colaboradores</option><option value="viewer">Consulta</option></select><button class="primary" onclick="personForm()">'+I('plus')+' Novo usuário</button></div><div id="roster"></div><p class="meta">'+(panel.mode==='email'?'Para entrar, cada pessoa também precisa de acesso ao site privado com o mesmo e-mail. O cadastro não envia convites.':'O acesso usa o identificador numérico da conta GitHub.')+'</p>'
+   '<div class="row">'+findBox+'<select id="accountFilter" aria-label="Filtrar usuários"><option value="">Todos</option><option value="active">Ativos</option><option value="inactive">Suspensos</option><option value="admin">Administradores</option><option value="editor">Colaboradores</option><option value="viewer">Consulta</option></select><button class="primary" onclick="personForm()">'+I('plus')+' Novo usuário</button></div><div id="roster"></div><p class="meta">'+(hosted?'Para entrar, cada pessoa também precisa de acesso ao site privado com o mesmo e-mail. O cadastro não envia convites.':'O código de acesso será enviado ao e-mail cadastrado.')+'</p>'
   const paint=()=>{
    const filter=$('#accountFilter').value,term=$('#lookup').value.toLowerCase().trim()
    $('#roster').innerHTML=people.map((m,i)=>{
@@ -517,8 +583,8 @@ function accountAction(i,button){
  if(confirm(button.textContent+' o acesso de '+m.login+'?'))openAdmin({account:m.login,action,revision:m.revision})
 }
 function personForm(i){
- const m=panel.members[i],email=panel.mode==='email'
- show(m?'Editar usuário':'Novo usuário','<form id="personEditor"><label>Nome (opcional)<input name="display" maxlength="100" value="'+E(m?.name||'')+'"></label><label>'+(email?'E-mail de acesso':'ID numérico do GitHub')+'<input name="account" required maxlength="254" '+(email?'type="email"':'inputmode="numeric" pattern="[0-9]{1,20}"')+' value="'+E(m?.login||'')+'" '+(m?'readonly':'')+'></label><label>Perfil<select name="role">'+Object.entries(roleNames).filter(([k])=>panel.primary||k!=='admin').map(([k,label])=>'<option value="'+k+'" '+(k===(m?.role||'editor')?'selected':'')+'>'+label+'</option>').join('')+'</select></label><p id="scope" class="meta"></p>'+(m?'<p class="meta">Cadastro em '+when(m.created)+' · '+(m.active?'Ativo':'Suspenso')+'</p>':'')+'<div class="row foot">'+(m?'<button type="button" class="late" data-op="remove" onclick="accountAction('+i+',this)">Remover</button>':'')+'<button type="button" class="right" onclick="renderPanel()">Cancelar</button><button class="primary">Salvar</button></div></form>')
+ const m=panel.members[i],email=true
+ show(m?'Editar usuário':'Novo usuário','<form id="personEditor"><label>Nome (opcional)<input name="display" maxlength="100" value="'+E(m?.name||'')+'"></label><label>'+(email?'E-mail de acesso':'E-mail cadastrado')+'<input name="account" required maxlength="254" '+(email?'type="email"':'inputmode="numeric" pattern="[0-9]{1,20}"')+' value="'+E(m?.login||'')+'" '+(m?'readonly':'')+'></label><label>Perfil<select name="role">'+Object.entries(roleNames).filter(([k])=>panel.primary||k!=='admin').map(([k,label])=>'<option value="'+k+'" '+(k===(m?.role||'editor')?'selected':'')+'>'+label+'</option>').join('')+'</select></label><p id="scope" class="meta"></p>'+(m?'<p class="meta">Cadastro em '+when(m.created)+' · '+(m.active?'Ativo':'Suspenso')+'</p>':'')+'<div class="row foot">'+(m?'<button type="button" class="late" data-op="remove" onclick="accountAction('+i+',this)">Remover</button>':'')+'<button type="button" class="right" onclick="renderPanel()">Cancelar</button><button class="primary">Salvar</button></div></form>')
  const f=$('#personEditor'),r=f.elements.namedItem('role')
  r.onchange=()=>$('#scope').textContent=({admin:'Edita todas as obras, consulta o histórico e gerencia colaboradores e leitores. Só o proprietário gerencia administradores.',editor:'Pode consultar, criar, editar e exportar todas as obras e excluir projetos.',viewer:'Pode consultar todas as obras e pendências. A edição, a importação e o botão de backup ficam desativados.'})[r.value]
  r.onchange()
@@ -552,7 +618,7 @@ function dataMenu(){if(readOnly)return;
  $('#import').onchange=async e=>{try{await importWorks(JSON.parse(await e.target.files[0].text()))}catch{fail('Arquivo inválido.')}}
 }
 
-$('#modal').addEventListener('close',()=>{if(!busy)refresh()})
+$('#modal').addEventListener('close',()=>{if(!busy&&snapshot)refresh()})
 refresh(true)
 setInterval(()=>{if(snapshot)refresh()},4000)
 document.addEventListener('visibilitychange',()=>refresh())

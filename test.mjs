@@ -65,3 +65,47 @@ test('Administração privada, proteção do proprietário e controle de perfis'
  assert.equal((await api('manager')).status,403)
  db.close()
 })
+import {gate} from './lib/mail.mjs'
+import {randomBytes} from 'node:crypto'
+test('Código por e-mail e configuração do proprietário',async()=>{
+ const db=open(':memory:'),admin='admin@example.org',opts={admin,master:randomBytes(32).toString('hex'),config:{sender:admin,key:'dummy'}}
+ let deliveries=[]
+ const send=async(key,sender,to,code)=>deliveries.push({to,code})
+ const request=(body,cookie='',path='mail')=>new Request('https://example.org/api/'+path,{method:body?'POST':'GET',headers:{cookie,'x-flow':'1','content-type':'application/json'},body:body?JSON.stringify(body):undefined})
+ const call=(action,email=admin,code='',cookie='')=>gate(request({action,email,code},cookie),db,opts,send)
+ const check=cookie=>gate(request(null,cookie,'works'),db,opts,send)
+ assert.equal((await check('')).status,401)
+ await call('send','nobody@example.org')
+ assert.equal(deliveries.length,0)
+ await call('send');await call('send')
+ assert.equal(deliveries.length,1)
+ const pin=deliveries[0].code
+ assert.match(pin,/^\d{6}$/)
+ const answers=await Promise.all([call('verify',admin,pin),call('verify',admin,pin)])
+ assert.deepEqual(answers.map(r=>r.status).sort(),[200,400])
+ const cookie=answers.find(r=>r.ok).headers.get('set-cookie').split(';')[0]
+ assert.equal((await check(cookie)).login,admin)
+ await call('logout',admin,'',cookie)
+ assert.equal((await check(cookie)).status,401)
+ await call('send')
+ const next=deliveries.at(-1).code
+ for(let i=0;i<5;i++)await call('verify',admin,next==='123456'?'654321':'123456')
+ assert.equal((await call('verify',admin,next)).status,400)
+ db.prepare('DELETE FROM mail_codes').run()
+ await call('send')
+ db.prepare('UPDATE mail_codes SET sent=sent-301000').run()
+ assert.equal((await call('verify',admin,deliveries.at(-1).code)).status,400)
+ opts.site={email:admin,id:'demo',name:'Teste'}
+ const trial=()=>gate(request({action:'test',sender:admin,key:'dummycredential123'}),db,opts,send)
+ assert.equal((await trial()).status,200)
+ assert.equal((await check('')).login,admin)
+ assert.equal((await call('activate',admin,deliveries.at(-1).code)).status,200)
+ assert.equal((await check('')).status,401)
+ db.prepare('DELETE FROM mail_codes').run()
+ assert.equal((await call('send','different@example.org')).status,200)
+ assert.equal(deliveries.at(-1).to,admin)
+ assert.equal((await call('verify',admin,deliveries.at(-1).code)).status,200)
+ opts.site.email='other@example.org'
+ assert.equal((await trial()).status,403)
+ db.close()
+})

@@ -6,22 +6,29 @@ Gestão de obras e projetos de engenharia em equipe. Inclui Kanban, Gantt, catá
 
 Use Node.js 24 ou superior em um servidor com armazenamento persistente. O aplicativo usa os módulos nativos do Node. Para validar as regras localmente, execute `npm test`. Os testes usam um banco temporário em memória.
 
-1. Crie um [aplicativo OAuth no GitHub](https://github.com/settings/applications/new). Use a origem de sua instalação como página inicial e acrescente `/callback` como URL de retorno. Para testar localmente, use `http://127.0.0.1:3000` e `http://127.0.0.1:3000/callback`.
-2. Consulte o campo `id` em `https://api.github.com/users/SEU_USUARIO`. Use o ID numérico da conta administradora. Confira a conta antes de conceder acesso.
+1. No [Brevo](https://app.brevo.com/), [verifique o remetente](https://help.brevo.com/hc/pt/articles/208836149) e [gere uma chave de API](https://help.brevo.com/hc/pt/articles/40159485019794). O Brevo recebe o endereço de destino e o código para entregar cada mensagem.
+2. Gere uma chave independente para o aplicativo com `openssl rand -hex 32`. Configure o endereço de e-mail do proprietário em `FLOW_ADMIN`. Mantenha todas as credenciais no servidor.
 3. Configure as variáveis abaixo no ambiente do servidor ou em um arquivo local `.env` fora do controle de versão.
 
 ```dotenv
 BASE_URL=http://127.0.0.1:3000
-FLOW_ADMIN=ID_NUMERICO_DO_ADMINISTRADOR
-GITHUB_CLIENT_ID=IDENTIFICADOR_DO_APLICATIVO
-GITHUB_CLIENT_SECRET=SEGREDO_DO_APLICATIVO
+FLOW_ADMIN=proprietario@example.org
+FLOW_CIPHER=CHAVE_ALEATORIA_DE_64_CARACTERES_HEXADECIMAIS
+MAIL_FROM=remetente@example.org
+BREVO_API_KEY=CHAVE_DA_API_BREVO
 DB_PATH=flow.sqlite
 HOST=127.0.0.1
 PORT=3000
 ```
 
-4. Execute `node --env-file=.env server.mjs` ou `npm start` com as variáveis já definidas. Entre pelo GitHub. O servidor cria as tabelas e o primeiro acesso autorizado carrega uma obra fictícia.
-5. Abra **Administração**, escolha **Usuários** e clique em **Novo usuário**. Informe o ID numérico da conta GitHub e o perfil. O cadastro não envia convites. A pessoa acessa a mesma URL e entra com a conta cadastrada.
+4. Execute `node --env-file=.env server.mjs` ou `npm start` com as variáveis já definidas. Informe o e-mail do proprietário e valide o código recebido. O servidor cria as tabelas e o primeiro acesso autorizado carrega uma obra fictícia.
+5. Abra **Administração**, escolha **Usuários** e clique em **Novo usuário**. Informe o e-mail de acesso e o perfil. O cadastro não envia convites. A pessoa acessa a mesma URL e entra com a conta cadastrada.
+
+## Acesso por e-mail
+
+O código de seis dígitos vale por cinco minutos. O servidor aceita até cinco tentativas. Cada reenvio aceito invalida o código anterior. O intervalo mínimo é de 60 segundos, com até oito solicitações por conta por hora. A sessão dura oito horas. A opção Sair revoga o acesso no navegador atual.
+
+Na migração de uma instalação independente antiga, cadastre cada integrante pelo e-mail. Os IDs numéricos do GitHub não autorizam o login por e-mail. A instalação independente usa as variáveis do servidor. A tela de configuração do Brevo no painel é exclusiva da versão hospedada com identificação da plataforma.
 
 ## Administração
 
@@ -45,6 +52,4 @@ O menu **Backup** exporta obras em JSON. A importação cria cópias compartilha
 
 ## Hospedagem
 
-O GitHub armazena o código. A aplicação exige um processo Node com banco SQLite e não funciona sozinha no GitHub Pages. Use uma única instância com volume persistente para o banco e seus arquivos auxiliares. Em produção, configure HTTPS com proxy reverso, defina BASE_URL com a origem HTTPS sem caminho, ajuste o retorno OAuth e preserve o cabeçalho Origin. Mantenha o segredo OAuth no servidor. As sessões ficam em memória por até oito horas e expiram ao reiniciar o processo.
-
-Esta versão usa autenticação GitHub. Instalações privadas com autenticação de outra plataforma e bancos distintos não compartilham dados automaticamente.
+O GitHub armazena o código. A aplicação exige um processo Node com banco SQLite e não funciona sozinha no GitHub Pages. Use uma única instância com volume persistente para o banco e seus arquivos auxiliares. Em produção, configure HTTPS com proxy reverso, defina BASE_URL com a origem HTTPS sem caminho, preserve o cabeçalho Origin e mantenha o banco e as variáveis de ambiente fora da pasta pública. Instalações em servidores diferentes têm bases independentes.
