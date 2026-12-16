@@ -64,6 +64,7 @@ dialog:has(#admin){width:min(860px,96vw);max-height:90vh}
 .board .kanban-card .late{color:#9c2929}
 .color-choice{display:flex;align-items:center;gap:8px}.color-choice select{flex:1}.color-choice>span{width:18px;height:18px;border:1px solid #becbd1;border-radius:5px;flex:none}
 .stage-progress{margin:12px 0 0}.stage-progress strong{font-size:14px;letter-spacing:normal;color:#192531}.stage-progress progress{display:block;width:100%;height:8px;margin-top:6px;border:0;border-radius:9px;overflow:hidden;background:#19253121;accent-color:var(--card-accent)}.stage-progress progress::-webkit-progress-bar{background:#19253121}.stage-progress progress::-webkit-progress-value{background:var(--card-accent);border-radius:9px}.stage-progress progress::-moz-progress-bar{background:var(--card-accent);border-radius:9px}
+.gantt-project-name{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.gantt-progress{margin-inline-start:auto;flex:none;border-radius:5px;background:#eaf3f0;color:#234940;padding:3px 5px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
 </style>
 <header><div class="row"><svg style="width:35px;height:36px" viewBox="0 0 36 36"><path fill="#057960" d="M1 10L18 1 35 10 18 19Z"/><path fill="#18aa88" d="M1 18l5-3 12 6 12-6 5 3-17 9z"/><path fill="#057960" d="M1 26l5-3 12 6 12-6 5 3-17 9z"/></svg><strong>Project Flow</strong></div><span class="divider"></span><button class="plain" id="works" disabled onclick="projects()"></button><button class="plain right" id="sync" onclick="refresh(true)">Conectando…</button><button hidden class="plain" id="members" onclick="section=0;openAdmin()">Administração</button><button disabled class="plain" id="backup" onclick="dataMenu()" title="Dados e backup"></button><span class="avatar" id="who"></span><a href="/" onclick="exitFlow(event)" id="exit" hidden>Sair</a></header>
 <main><div id="gate"><h2>Project Flow</h2><p id="problem">Carregando obras da equipe…</p><button onclick="refresh(true)">Atualizar</button><a id="signin" href="/" target="_top">Entrar na conta</a></div><button id="legacy" hidden onclick="dataMenu()">Obras locais encontradas · Revisar importação</button><div id="top"></div><div class="row bar" hidden><nav></nav><div class="search right"><input type="search" id="q" placeholder="Buscar projeto..." oninput="draw()"></div><button id="filters" onclick="filterMenu()"></button></div><div id="content"></div><details id="activity" hidden><summary>Histórico de ações da equipe</summary><div></div></details></main><dialog id="modal"></dialog><div id="toast" role="status"></div>
@@ -257,11 +258,14 @@ function contrastText(hex){
  const luminance=0.2126*linear[0]+0.7152*linear[1]+0.0722*linear[2]
  return luminance>0.179?'#000':'#fff'
 }
-function stageProgress(project){
+function projectProgress(project){
  const total=project.items.length
- if(!total)return '<p class="stage-progress meta">Sem etapas cadastradas</p>'
  const done=project.items.filter(item=>item.ok).length
- const percent=Math.floor(100*done/total)
+ return {total,done,percent:total?Math.floor(100*done/total):null}
+}
+function stageProgress(project){
+ const {total,done,percent}=projectProgress(project)
+ if(!total)return '<p class="stage-progress meta">Sem etapas cadastradas</p>'
  return '<div class="stage-progress"><div class="row meta"><strong>'+percent+'%</strong><span>'+done+' de '+total+' etapas concluídas</span></div>'+
   '<progress value="'+done+'" max="'+total+'" aria-label="Etapas concluídas"></progress></div>'
 }
@@ -479,11 +483,14 @@ let rows=[],visit=x=>{if(!rows.includes(x)){deps(x).forEach(visit);rows.push(x)}
 A.forEach(visit);rows.sort((x,y)=>x.a.localeCompare(y.a))
 if(!rows.some(x=>String(x.id)===focusId))focusId=''
 let start=Math.min(...rows.map(x=>Date.parse(x.a))),days=(Math.max(...rows.map(x=>Date.parse(x.b)))-start)/day+1,unit=Math.max(7,Math.ceil(days/60)),scale=Math.max(75/unit,Math.min(36,($('#content').clientWidth-275)/days)),W=275+days*scale,pos=d=>255+(Date.parse(d)-start)/day*scale,end=x=>pos(x.b)+scale,lines='',warn=[]
-let html='<div class="line"><button>Projetos e etapas</button>'
+let html='<div class="line"><button>Projeto<span class="gantt-progress">Execução</span></button>'
 for(let j=0;j<days;j+=unit)html+='<small style="position:absolute;left:'+(255+j*scale)+'px">'+fmt(new Date(start+j*day).toISOString().slice(0,10))+'</small>'
 html+='</div>'
 rows.forEach((x,i)=>{let left=pos(x.a),cy=96+i*64,c=projectAccent(projectInk(x))
-html+='<div class="line"><button onclick="edit('+x.id+')">'+I(types[x.type],c)+'<span>'+E(x.name)+'</span></button><div class="block" title="'+E(x.name)+' · '+x.a+' a '+x.b+' · '+states[x.s]+'" onclick="edit('+x.id+')" style="left:'+left+'px;width:'+(end(x)-left)+'px;color:'+contrastText(c)+';background:'+c+'">'+(end(x)-left>110?fmt(x.a)+' – '+fmt(x.b):'&nbsp;')+'</div></div>'
+ const {total,done,percent}=projectProgress(x)
+ const progressLabel=total?percent+'% · '+done+' de '+total+' etapas concluídas':'Sem etapas cadastradas'
+ const progressValue=total?percent+'%':'—'
+html+='<div class="line"><button onclick="edit('+x.id+')">'+I(types[x.type],c)+'<span class="gantt-project-name" title="'+E(x.name)+'">'+E(x.name)+'</span><span class="gantt-progress" title="'+E(progressLabel)+'" aria-label="'+E(progressLabel)+'">'+progressValue+'</span></button><div class="block" title="'+E(x.name)+' · '+x.a+' a '+x.b+' · '+states[x.s]+' · '+E(progressLabel)+'" onclick="edit('+x.id+')" style="left:'+left+'px;width:'+(end(x)-left)+'px;color:'+contrastText(c)+';background:'+c+'">'+(end(x)-left>110?fmt(x.a)+' – '+fmt(x.b):'&nbsp;')+'</div></div>'
 deps(x).forEach((y,j)=>{
  let k=kind(x,y),bad=conflict(x,y,k),color=bad?'#c13922':ink[k]
  let title=E(y.name)+' → '+E(x.name)+' ('+k+')'
