@@ -298,3 +298,36 @@ test('Datas em branco no cadastro de projeto concluído assumem a data atual',()
  assert.equal(formFields.start.required,true)
  assert.equal(formFields.end.required,true)
 })
+
+test('Datas compatíveis mostram o limite de cada vínculo e combinam os predecessores',()=>{
+ const {single:scenarios,combined}=vm.runInNewContext(js.slice(0,js.indexOf("$('#works').innerHTML"))+`
+ const mother=task(10,'Projeto mãe','',0,2,7,[],[],1)
+ const child=task(11,'Projeto vinculado','',0,0,3,[10],[],1)
+ L=[mother]
+ const daysAfterToday=(date)=>(Date.parse(date)-Date.parse(now))/day
+ const single=Object.keys(relations).map(relation=>{
+  child.links={[mother.id]:relation}
+  const {copy,list}=forecast(child)
+  const parent=list.find(t=>t.id===mother.id)
+  return {
+   start:daysAfterToday(copy.a),end:daysAfterToday(copy.b),
+   conflict:conflict(copy,parent),display:dependencyDates(copy,[parent]),
+   limit:br(dependencyLimit(parent,relation))
+  }
+ })
+ const second=task(12,'Segundo predecessor','',0,4,15,[],[],2)
+ L.push(second)
+ child.deps.push(second.id)
+ child.links={[mother.id]:'TI',[second.id]:'TT'}
+ const combined=forecast(child).copy
+ ;({single,combined:[daysAfterToday(combined.a),daysAfterToday(combined.b)]})
+ `,{})
+ assert.deepEqual(Array.from(scenarios,({start,end})=>[start,end]),[[8,11],[2,5],[4,7],[0,3]])
+ for(const {conflict,display,limit} of scenarios){
+  assert.equal(conflict,false)
+  assert.ok(display.includes(limit))
+ }
+ assert.deepEqual(Array.from(combined),[12,15])
+ assert.match(scenarios[0].display,/Projeto mãe · TI.*Início mínimo/)
+ assert.match(scenarios[2].display,/Projeto mãe · TT.*Término mínimo/)
+})
