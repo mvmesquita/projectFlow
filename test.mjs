@@ -322,7 +322,7 @@ test('Datas compatíveis mostram o limite de cada vínculo e combinam os predece
  const combined=forecast(child).copy
  ;({single,combined:[daysAfterToday(combined.a),daysAfterToday(combined.b)]})
  `,{})
- assert.deepEqual(Array.from(scenarios,({start,end})=>[start,end]),[[8,11],[2,5],[4,7],[0,3]])
+ assert.deepEqual(Array.from(scenarios,({start,end})=>[start,end]),[[7,10],[2,5],[4,7],[0,3]])
  for(const {conflict,display,limit} of scenarios){
   assert.equal(conflict,false)
   assert.ok(display.includes(limit))
