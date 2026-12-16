@@ -272,7 +272,7 @@ function bindDates(x,old,allowed){
   }catch(e){out.innerHTML='<p class="late">'+E(e.message)+'</p>'+limits}
  }
  form.addEventListener('input',e=>{
-  if(e.target.matches('select[name^=rel]')&&e.target.value==='TI'){
+  if(e.target.matches('select[name^=rel]')&&Object.hasOwn(relations,e.target.value)){
    const draft={...x,...read()}
    const duration=Number(n.value)
    const span=Number.isSafeInteger(duration)&&duration>0?duration-1:0
