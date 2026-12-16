@@ -98,6 +98,18 @@ function dependencyLimit(predecessor,relation){
  if(relation==='TI')return offset(predecessor.b,1)
  return relation[0]==='T'?predecessor.b:predecessor.a
 }
+function realizedDateError(project,predecessors){
+ if(project.s!==3)return ''
+ const conflicts=predecessors.filter(predecessor=>conflict(project,predecessor))
+ if(!conflicts.length)return ''
+ return conflicts.map(predecessor=>{
+  const relation=kind(project,predecessor)
+  const limit=dependencyLimit(predecessor,relation)
+  const field=relation[1]==='I'?'Início realizado':'Término realizado'
+  if(!limit)return relation+' · '+predecessor.name+': vínculo sem data compatível no cronograma.'
+  return relation+' · '+predecessor.name+': '+field+' deve ser em '+br(limit)+' ou depois.'
+ }).join(' ')
+}
 function dependencyDates(project,predecessors){
  if(!predecessors.length)return ''
  const rows=predecessors.map(predecessor=>{
@@ -171,24 +183,29 @@ function bindDates(x,old,allowed){
  const form=$('#editor'),field=form.elements,a=field.namedItem('start'),b=field.namedItem('end'),n=field.namedItem('duration'),out=$('#forecast')
  const alreadyCompleted=field.namedItem('alreadyCompleted')
  const historical=()=>!!alreadyCompleted?.checked
+ const realizedFields=()=>historical()||old?.s===3&&field.namedItem('state').value==='3'
  const effectiveDates=()=>historical()?[a.value||now,b.value||now]:[a.value,b.value]
  a.value=x.planA;b.value=x.planB;n.value=period(a.value,b.value)
  alreadyCompleted?.addEventListener('change',()=>{
   const active=historical()
   field.namedItem('state').disabled=active
-  $('#startLabel').textContent=active?'Início realizado':'Início planejado'
-  $('#endLabel').textContent=active?'Término realizado':'Término planejado'
   a.required=b.required=!active
-  n.readOnly=active
-  a.max=b.max=active?now:'9999-12-31'
   if(active&&a.value===x.planA&&b.value===x.planB){a.value=b.value=''}
   if(!active){
    if(!a.value)a.value=x.planA
    if(!b.value)b.value=x.planB
    n.value=period(a.value,b.value)
   }
+  syncDateFields()
   preview()
  })
+ function syncDateFields(){
+  const realized=realizedFields()
+  $('#startLabel').textContent=realized?'Início realizado':'Início planejado'
+  $('#endLabel').textContent=realized?'Término realizado':'Término planejado'
+  n.readOnly=realized
+  a.max=b.max=realized?now:'9999-12-31'
+ }
  function read(){
   const f=new FormData(form)
   const [start,end]=effectiveDates()
@@ -197,7 +214,7 @@ function bindDates(x,old,allowed){
  function preview(){
   const [start,end]=effectiveDates()
   const valid=validDay(start)&&validDay(end)&&end>=start
-  if(historical())n.value=valid?period(start,end):''
+  if(realizedFields())n.value=valid?period(start,end):''
   const draft={...x,...read()}
   const limits=dependencyDates(draft,deps(draft))
   if(!valid){out.innerHTML='<p>Confira o início e o término.</p>'+limits;return}
@@ -207,19 +224,23 @@ function bindDates(x,old,allowed){
    const conflicts=list.filter(t=>(t.budget?list.filter(y=>!y.budget):t.deps.map(id=>list.find(y=>y.id===id))).some(y=>conflict(t,y)))
    const predecessors=copy.budget?list.filter(t=>!t.budget):copy.deps.map(id=>list.find(t=>t.id===id))
    const hasConflict=predecessors.some(t=>conflict(copy,t))
-   const heading=historical()?'Datas realizadas':predecessors.length&&!hasConflict?'Previsão compatível':'Previsão'
+   const dateError=realizedDateError(copy,predecessors)
+   const heading=realizedFields()?'Datas realizadas':predecessors.length&&!hasConflict?'Previsão compatível':'Previsão'
    out.innerHTML='<b>'+heading+' · '+br(copy.a)+' a '+br(copy.b)+'</b> ('+period(copy.a,copy.b)+' dias)'+(copy.reason?'<br>Definida por '+E(copy.reason):'')+dependencyDates(copy,predecessors)+
+   (dateError?'<p class="late">'+E(dateError)+'</p>':'')+
    (changed.length?'<details><summary>Outras etapas afetadas ('+changed.length+')</summary>'+changed.map(t=>E(t.name)+' · '+br(t.a)+' a '+br(t.b)).join('<br>')+'</details>':'')+
    (conflicts.length?'<div class="late">Datas preservadas em conflito · '+conflicts.map(t=>E(t.name)).join(', ')+'</div>':'')
   }catch(e){out.innerHTML='<p class="late">'+E(e.message)+'</p>'+limits}
  }
  form.addEventListener('input',e=>{
-  if(!historical()){
+  if(e.target.name==='state')syncDateFields()
+  if(!realizedFields()){
    if(e.target===b&&a.value&&b.value)n.value=period(a.value,b.value)
    if((e.target===a||e.target===n)&&a.value&&n.validity.valid)b.value=offset(a.value,+n.value-1)
   }
   if(e.target.matches('[name=start],[name=end],[name=duration],[name=state],[name^=rel]'))preview()
  })
+ syncDateFields()
  preview()
  return {read,preview}
 }
@@ -386,7 +407,10 @@ function dropCard(event,column){
    const moved={...project,s:column}
    const message=validate(moved)
    if(message)return toast(message)
-   Object.assign(project,forecast(moved,project).copy)
+   const {copy}=forecast(moved,project)
+   const dateError=realizedDateError(copy,deps(copy))
+   if(dateError)return toast(dateError)
+   Object.assign(project,copy)
   }
   // Keep unrelated projects in place when dropping on the current slot.
   const reordered=positionProject(L,project,column,anchor,after)
@@ -520,10 +544,12 @@ const color=cardColor(f.get('color'))
 if(color)x.color=color
 else delete x.color
 const alreadyCompleted=f.has('alreadyCompleted')
-if(alreadyCompleted&&x.b>now)return fail('O término realizado não pode ser posterior a hoje.')
+if(x.s===3&&(alreadyCompleted||old?.s===3)&&x.b>now)return fail('O término realizado não pode ser posterior a hoje.')
 let msg=validate(alreadyCompleted?{...x,items:[]}:x);if(msg)return fail(msg)
 try{
  const {copy}=forecast(x,old,alreadyCompleted)
+ const dateError=realizedDateError(copy,deps(copy))
+ if(dateError)return fail(dateError)
  if(old)L[L.indexOf(old)]=copy;else L.push(copy)
 }catch(e){return fail(e.message)}
 if(owner&&owner!==x.owner)owner=''

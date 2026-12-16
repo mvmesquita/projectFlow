@@ -331,3 +331,27 @@ test('Datas compatíveis mostram o limite de cada vínculo e combinam os predece
  assert.match(scenarios[0].display,/Projeto mãe · TI.*Início mínimo/)
  assert.match(scenarios[2].display,/Projeto mãe · TT.*Término mínimo/)
 })
+
+test('Datas realizadas precisam cumprir os vínculos sem serem deslocadas automaticamente',()=>{
+ const result=vm.runInNewContext(js.slice(0,js.indexOf("$('#works').innerHTML"))+`
+ const parent=task(10,'Arquitetura','',3,-12,-8,[],[],0)
+ L=schedule([parent])
+ const rejected=Object.keys(relations).map(relation=>{
+  const child=task(11,'Estrutura','',3,-14,-13,[10],[],1)
+  child.links={[parent.id]:relation}
+  const draft=forecast(child,undefined,true).copy
+  return {error:realizedDateError(draft,[parent]),preserved:draft.a===child.a&&draft.b===child.b}
+ })
+ const compatible=Object.keys(relations).map(relation=>{
+  const day=dependencyLimit(parent,relation)
+  const child={s:3,a:day,b:day,links:{[parent.id]:relation}}
+  return realizedDateError(child,[parent])
+ })
+ ;({rejected,compatible})
+ `,{})
+ for(const [i,relation] of ['TI','II','TT','IT'].entries()){
+  assert.match(result.rejected[i].error,new RegExp('^'+relation+' · Arquitetura'))
+  assert.equal(result.rejected[i].preserved,true)
+  assert.equal(result.compatible[i],'')
+ }
+})
