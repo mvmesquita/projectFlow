@@ -219,3 +219,36 @@ test('Reordenação de cartões, exclusão da última obra e histórico comparti
  assert.equal(detail[1],null)
  db.close()
 })
+
+test('Cor do cartão, responsável opcional e sugestões a partir de contas ativas',async()=>{
+ const db=open(':memory:')
+ try{
+  const request=(user,path,body)=>team(new Request('https://example.org/api/'+path,
+   body?{method:'POST',headers:{'x-flow':'1','content-type':'application/json'},body:JSON.stringify(body)}:{}),
+   db,{login:user+'@example.org'},'root@example.org')
+  const add=(account,name,role)=>request('root','team',{action:'add',account:account+'@example.org',name,role,sector:'GPE'})
+  assert.equal((await add('colab','Ana Lima','editor')).status,200)
+  assert.equal((await add('leitor','Bruno Souza','viewer')).status,200)
+  assert.equal((await add('inativo','Conta inativa','editor')).status,200)
+  await request('root','team',{action:'suspend',account:'inativo@example.org',revision:1})
+  const {assignees}=await (await request('colab','works?assignees=1')).json()
+  assert.deepEqual(assignees,[{name:'Ana Lima',sector:'GPE'},{name:'Bruno Souza',sector:'GPE'},{name:'root@example.org',sector:''}])
+  assert.equal((await request('leitor','works?assignees=1')).status,403)
+  const work={id:'demo',name:'Obra teste',revision:0,list:[{...task(1,'Estrutura','',0,1,2,[],[],1),color:'#1d4ed8'}]}
+  schedule(work.list)
+  assert.equal((await request('colab','works',work)).status,200)
+  const {works:[base]}=await (await request('colab','works')).json()
+  assert.equal(base.list[0].owner,'')
+  assert.equal(base.list[0].color,'#1d4ed8')
+  const local=structuredClone(base),remote=structuredClone(base)
+  delete local.list[0].color
+  remote.list[0].owner='Nome digitado manualmente'
+  const merged=merge(base,local,remote)
+  assert.equal(merged.list[0].color,undefined)
+  assert.equal(merged.list[0].owner,'Nome digitado manualmente')
+  assert.equal((await request('colab','works',merged)).status,200)
+  merged.revision++
+  merged.list[0].color='azul;'
+  assert.equal((await request('colab','works',merged)).status,422)
+ }finally{db.close()}
+})

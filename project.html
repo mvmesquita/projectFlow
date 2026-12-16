@@ -54,6 +54,7 @@ dialog:has(#admin){width:min(860px,96vw);max-height:90vh}
 .title{flex-wrap:wrap}.audit{border-top:1px solid #dee6e8}.audit .history{border:0;cursor:pointer}.audit article{padding:12px;background:#f4f8f8;cursor:auto;overflow-wrap:anywhere}.audit p{white-space:pre-wrap;margin:8px 0;line-height:1.45}.audit summary:hover{background:#f2f8f5}.audit del{color:#923931}.audit ins{color:#07624f;text-decoration:none}.audit small{display:block}.audit .diff{padding:0 4px 12px;overflow-wrap:anywhere}
 .sectorChoices{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0 14px}.sectorChoices button{padding:6px 11px;font-size:13px;border:1px solid #ccd9dc;border-radius:8px}.sectorChoices button[aria-pressed=true]{color:#fff;background:#057960;border-color:#057960}
 #activity{margin:24px 0;padding:14px;border:1px solid #dce6e6;border-radius:10px;background:white}#activity>summary{cursor:pointer;font-weight:bold}#activity>div{margin-top:12px}#admin .workline.grow{min-width:0;width:auto}.col article.drop-before{box-shadow:0 -3px #057960}.col article.drop-after{box-shadow:0 3px #057960}
+.color-choice{display:flex;align-items:center;gap:8px}.color-choice select{flex:1}.color-choice>span{width:18px;height:18px;border:1px solid #becbd1;border-radius:5px;flex:none}
 </style>
 <header><div class="row"><svg style="width:35px;height:36px" viewBox="0 0 36 36"><path fill="#057960" d="M1 10L18 1 35 10 18 19Z"/><path fill="#18aa88" d="M1 18l5-3 12 6 12-6 5 3-17 9z"/><path fill="#057960" d="M1 26l5-3 12 6 12-6 5 3-17 9z"/></svg><strong>Project Flow</strong></div><span class="divider"></span><button class="plain" id="works" disabled onclick="projects()"></button><button class="plain right" id="sync" onclick="refresh(true)">Conectando…</button><button hidden class="plain" id="members" onclick="section=0;openAdmin()">Administração</button><button disabled class="plain" id="backup" onclick="dataMenu()" title="Dados e backup"></button><span class="avatar" id="who"></span><a href="/" onclick="exitFlow(event)" id="exit" hidden>Sair</a></header>
 <main><div id="gate"><h2>Project Flow</h2><p id="problem">Carregando obras da equipe…</p><button onclick="refresh(true)">Atualizar</button><a id="signin" href="/" target="_top">Entrar na conta</a></div><button id="legacy" hidden onclick="dataMenu()">Obras locais encontradas · Revisar importação</button><div id="top"></div><div class="row bar" hidden><nav></nav><div class="search right"><input type="search" id="q" placeholder="Buscar projeto..." oninput="draw()"></div><button id="filters" onclick="filterMenu()"></button></div><div id="content"></div><details id="activity" hidden><summary>Histórico de ações da equipe</summary><div></div></details></main><dialog id="modal"></dialog><div id="toast" role="status"></div>
@@ -190,8 +191,44 @@ $('#filters').innerHTML=I('filter')+'Filtros'+(owner||filter?' •':'')
 let A=L.filter(x=>(!owner||x.owner===owner)&&(!filter||(filter==='late'?late(x):filter==='blocked'?blocked(x).length:pending(x).length))&&[x.name,x.owner,...x.items.map(i=>i.t)].join(' ').toLowerCase().includes($('#q').value.toLowerCase().trim()))
 $('#content').innerHTML=!A.length?'<p>Nenhum projeto encontrado.</p>':view===1?gantt(A):view===2?issuesView(A):'<div class="board">'+states.map((s,j)=>{let B=A.filter(x=>x.s===j);return '<section class="col" ondragover="dragOver(event)" ondragleave="if(!this.contains(event.relatedTarget))clearDrop()" ondrop="dropCard(event,'+j+')"><div class="row head">'+I(icons[j],colors[j])+s+'<span class="count">'+B.length+'</span><button class="right plain" aria-label="Adicionar em '+s+'" onclick="edit(null,'+j+')">'+I('plus')+'</button></div>'+B.map(card).join('')+'</section>'}).join('')+'</div>'
 }
-function card(x){let c=tones[x.type],n=pending(x).length,b=blocked(x).length,initial=x.owner.split(/ +/).slice(0,2).map(a=>a[0]).join('').toUpperCase()
-return '<article data-project="'+x.id+'" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" draggable="'+(!readOnly)+'"  ondragstart="drag='+x.id+'" ondragend="drag=null;clearDrop()" onclick="edit('+x.id+')"><div class="row"><span class="icon" style="background:'+c+'16;color:'+c+'">'+I(types[x.type])+'</span><span class="code">PF-'+String(x.id+1).padStart(3,'0')+'</span><span class="right muted">'+I('more')+'</span></div><h3>'+E(x.name)+'</h3><div class="meta row '+(late(x)?'late':'')+'">'+I('date')+fmt(x.a)+' – '+fmt(x.b)+(x.reason?'<span class="tag gray" title="'+E(x.reason)+'">Ajustado · '+x.reason.slice(0,2)+'</span>':'')+(n?'<span class="tag">'+I('issue')+n+(n>1?' pendências':' pendência')+'</span>':'')+waits(x)+'</div><div class="person"><span class="avatar" style="color:'+c+';background:'+c+'19">'+E(initial||'?')+'</span>'+E(x.owner||'Sem responsável')+'</div></article>'}
+const cardColors={
+ '':'Padrão da disciplina',
+ '#1d4ed8':'Azul',
+ '#0f766e':'Verde',
+ '#7e22ce':'Roxo',
+ '#c2410c':'Laranja',
+ '#be123c':'Vermelho',
+ '#475569':'Cinza'
+}
+function cardColor(value){
+ return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value:''
+}
+function cardColorLabel(value){
+ return Object.hasOwn(cardColors,value)?cardColors[value]:cardColor(value)||cardColors['']
+}
+function colorOptions(value){
+ const selected=cardColor(value)
+ const choices={...cardColors}
+ if(!Object.hasOwn(choices,selected))choices[selected]=selected
+ return Object.entries(choices).map(([color,label])=>
+  '<option value="'+color+'" '+(color===selected?'selected':'')+'>'+label+'</option>'
+ ).join('')
+}
+async function suggestOwners(list){
+ try{
+  const {assignees}=await api('works?assignees=1')
+  if(!list.isConnected)return
+  const options=new Map(assignees.map(({name,sector})=>[name,sector]))
+  for(const project of L)if(project.owner&&!options.has(project.owner))options.set(project.owner,'')
+  list.innerHTML=[...options].map(([name,sector])=>
+   '<option value="'+E(name)+'"'+(sector?' label="'+E(sector)+'"':'')+'></option>'
+  ).join('')
+ }catch{
+  // The optional field still accepts text if the directory is unavailable.
+ }
+}
+function card(x){const accent=cardColor(x.color);let c=accent||tones[x.type],n=pending(x).length,b=blocked(x).length,initial=x.owner.split(/ +/).slice(0,2).map(a=>a[0]).join('').toUpperCase()
+return '<article'+(accent?' style="border-inline-start:4px solid '+accent+';background:'+accent+'0b"':'')+' data-project="'+x.id+'" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" draggable="'+(!readOnly)+'"  ondragstart="drag='+x.id+'" ondragend="drag=null;clearDrop()" onclick="edit('+x.id+')"><div class="row"><span class="icon" style="background:'+c+'16;color:'+c+'">'+I(types[x.type])+'</span><span class="code">PF-'+String(x.id+1).padStart(3,'0')+'</span><span class="right muted">'+I('more')+'</span></div><h3>'+E(x.name)+'</h3><div class="meta row '+(late(x)?'late':'')+'">'+I('date')+fmt(x.a)+' – '+fmt(x.b)+(x.reason?'<span class="tag gray" title="'+E(x.reason)+'">Ajustado · '+x.reason.slice(0,2)+'</span>':'')+(n?'<span class="tag">'+I('issue')+n+(n>1?' pendências':' pendência')+'</span>':'')+waits(x)+'</div><div class="person"><span class="avatar" style="color:'+c+';background:'+c+'19">'+E(initial||'?')+'</span>'+E(x.owner||'Sem responsável')+'</div></article>'}
 function validate(x){
 if(x.budget&&x.s&&!L.some(t=>!t.budget))return 'Cadastre pelo menos um projeto antes de iniciar o orçamento.'
 if(!x.name.trim())return 'Informe o nome do projeto.'
@@ -345,9 +382,19 @@ if(budget&&L.some(t=>t.budget))return
 let old=get(id),x=old?structuredClone(old):task(Math.max(-1,...L.map(y=>y.id))+1,budget?'Orçamento da obra':'',budget?'GOO':'',s,0,7,[],[],budget?7:8)
 function reaches(y){return y.id===id||deps(y).some(reaches)}
 let allowed=L.filter(y=>!y.budget&&!reaches(y))
-show(old?'Editar etapa':'Novo projeto','<form id="editor">'+projectFields(x,old)+'<label>Responsável<input name="owner" list="names" value="'+E(x.owner)+'"></label><datalist id="names">'+L.map(y=>'<option value="'+E(y.owner)+'">').join('')+'</datalist><div class="row"><label class="grow">Situação<select name="state">'+options(states,x.s)+'</select></label><label class="grow">Disciplina<select name="type" '+(x.budget?'disabled':'')+'>'+options(disciplines,x.type).replace('value="7"','value="7" disabled')+'</select></label></div><div class="row"><label class="grow">Início planejado<input type="date" required name="start" max="9999-12-31"></label><label class="grow">Término planejado<input type="date" required name="end" max="9999-12-31"></label></div><label class="row duration">Duração em dias corridos<input name="duration" type="number" min="1" step="1" required></label><div id="forecast" aria-live="polite"></div><fieldset><legend>Dependências</legend><p class="linkhint">Escolha a relação entre cada predecessor e esta etapa. A primeira letra indica o evento do predecessor e a segunda, o desta etapa.<span id="budgetHint" '+(x.budget?'':'hidden')+'> O orçamento mantém vínculo com todos os projetos.</span></p>'+(allowed.map(y=>relationMenu(x,y)).join('')||'Sem predecessores disponíveis.')+'</fieldset><label>Pendências</label><div id="items"></div><div class="row"><input id="newitem" class="grow" placeholder="Descrever pendência"><button type="button" id="add">Adicionar</button></div><label>Observações<textarea name="notes">'+E(x.notes)+'</textarea></label><div class="row foot">'+(old&&isAdmin?'<button type="button" class="plain late" id="remove">Excluir projeto</button>':'')+'<button class="primary right">Salvar</button></div></form>')
+show(old?'Editar etapa':'Novo projeto','<form id="editor">'+projectFields(x,old)+'<label>Responsável (opcional)<input name="owner" list="names" placeholder="Selecione ou digite um nome" value="'+E(x.owner)+'"></label><datalist id="names">'+L.map(y=>'<option value="'+E(y.owner)+'">').join('')+'</datalist><label>Cor do cartão<span class="color-choice"><span id="cardColorPreview" aria-hidden="true"></span><select name="color">'+colorOptions(x.color)+'</select></span></label><div class="row"><label class="grow">Situação<select name="state">'+options(states,x.s)+'</select></label><label class="grow">Disciplina<select name="type" '+(x.budget?'disabled':'')+'>'+options(disciplines,x.type).replace('value="7"','value="7" disabled')+'</select></label></div><div class="row"><label class="grow">Início planejado<input type="date" required name="start" max="9999-12-31"></label><label class="grow">Término planejado<input type="date" required name="end" max="9999-12-31"></label></div><label class="row duration">Duração em dias corridos<input name="duration" type="number" min="1" step="1" required></label><div id="forecast" aria-live="polite"></div><fieldset><legend>Dependências</legend><p class="linkhint">Escolha a relação entre cada predecessor e esta etapa. A primeira letra indica o evento do predecessor e a segunda, o desta etapa.<span id="budgetHint" '+(x.budget?'':'hidden')+'> O orçamento mantém vínculo com todos os projetos.</span></p>'+(allowed.map(y=>relationMenu(x,y)).join('')||'Sem predecessores disponíveis.')+'</fieldset><label>Pendências</label><div id="items"></div><div class="row"><input id="newitem" class="grow" placeholder="Descrever pendência"><button type="button" id="add">Adicionar</button></div><label>Observações<textarea name="notes">'+E(x.notes)+'</textarea></label><div class="row foot">'+(old&&isAdmin?'<button type="button" class="plain late" id="remove">Excluir projeto</button>':'')+'<button class="primary right">Salvar</button></div></form>')
 const {read:readDates,preview}=bindDates(x,old,allowed)
 bindProject(x,preview)
+const colorSelect=$('#editor').elements.namedItem('color')
+const disciplineSelect=$('#editor').elements.namedItem('type')
+const updateColor=()=>{
+ $('#cardColorPreview').style.backgroundColor=cardColor(colorSelect.value)||tones[disciplineSelect.value]
+}
+$('#editor').addEventListener('change',event=>{
+ if(event.target.matches('[name=color],[name=type],[name=preset]'))updateColor()
+})
+updateColor()
+if(!readOnly)suggestOwners($('#names'))
 function list(){$('#items').innerHTML=x.items.map((i,j)=>'<div class="row"><label class="grow"><input type="checkbox" '+(i.ok?'checked':'')+'> '+E(i.t)+'</label><button type="button" class="plain" aria-label="Remover pendência">'+I('close')+'</button></div>').join('');$('#items').querySelectorAll('.row').forEach((el,j)=>{el.querySelector('input').onchange=e=>x.items[j].ok=e.target.checked;el.querySelector('button').onclick=()=>{x.items.splice(j,1);list()}})}
 list()
 if(readOnly){
@@ -371,10 +418,13 @@ if($('#remove'))$('#remove').onclick=()=>{
  reset();save()
 }
 $('#editor').onsubmit=e=>{e.preventDefault();$('#add').click();let f=new FormData(e.target);Object.assign(x,{...selectedProject(f,x),owner:f.get('owner').trim(),notes:f.get('notes'),...readDates()})
+const color=cardColor(f.get('color'))
+if(color)x.color=color
+else delete x.color
 let msg=validate(x);if(msg)return fail(msg)
 try{
  const {copy}=forecast(x,old)
- if(old)Object.assign(old,copy);else L.push(copy)
+ if(old)L[L.indexOf(old)]=copy;else L.push(copy)
 }catch(e){return fail(e.message)}
 if(owner&&owner!==x.owner)owner=''
 save()}
@@ -434,7 +484,7 @@ function merge(base,local,remote){
   if(!same(comparable(a),comparable(c))){
    if(!b||!c)clash(a.name)
 
-   const groups=[['s','planA','planB','deps','links'],['type','name','custom','standard','detail'],['owner'],['notes'],['items']]
+   const groups=[['s','planA','planB','deps','links'],['type','name','custom','standard','detail'],['owner'],['color'],['notes'],['items']]
    for(const keys of groups){
     const modified=(x,y)=>keys.some(k=>!same(x[k],y[k]))
     if(!modified(a,b))continue
@@ -442,9 +492,9 @@ function merge(base,local,remote){
      c.items.push(...b.items.slice(a.items.length));continue
     }
     if(modified(a,c)&&modified(b,c))clash(a.name)
-    for(let k of keys)c[k]=b[k]
+    for(let k of keys){if(Object.hasOwn(b,k))c[k]=b[k];else delete c[k]}
    }
-  }else if(b)Object.assign(c,b)
+  }else if(b)result.list[result.list.indexOf(c)]=structuredClone(b)
   else result.list=result.list.filter(x=>x.id!==a.id)
  }
  for(const t of local.list.filter(t=>!base.list.some(x=>x.id===t.id))){
@@ -739,9 +789,10 @@ function historyView(area,findBox,page=panel,endpoint='team?'){
  paint()
 }
 function auditDiff(a,b){
- const labels={name:'Nome',role:'Perfil',active:'Acesso',sector:'Setor',login:'Conta',s:'Situação',owner:'Responsável',a:'Início previsto',b:'Término previsto',planA:'Início planejado',planB:'Término planejado',reason:'Ajuste',notes:'Observações',items:'Pendências',deps:'Predecessores',links:'Relações',type:'Disciplina',budget:'Orçamento',detail:'Complemento',standard:'Padrão',custom:'Personalizado',demo:'Demonstração'}
+ const labels={name:'Nome',role:'Perfil',active:'Acesso',sector:'Setor',color:'Cor do cartão',login:'Conta',s:'Situação',owner:'Responsável',a:'Início previsto',b:'Término previsto',planA:'Início planejado',planB:'Término planejado',reason:'Ajuste',notes:'Observações',items:'Pendências',deps:'Predecessores',links:'Relações',type:'Disciplina',budget:'Orçamento',detail:'Complemento',standard:'Padrão',custom:'Personalizado',demo:'Demonstração'}
  const code=id=>'PF-'+String(+id+1).padStart(3,'0')
  function format(k,v){
+  if(k==='color')return cardColorLabel(v)
   if(v==null||v==='')return '—'
   if(k==='s')return states[v]
   if(k==='active')return v?'Ativo':'Suspenso'
