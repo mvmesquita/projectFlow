@@ -157,7 +157,9 @@ function restoreAutomaticDates(list){
   if(compatible?.start===planA&&compatible.end===planB)project.autoDates=true
  }
 }
-function schedule(list){
+function schedule(list,previous=[]){
+ const prior=new Map(previous.map(project=>[project.id,project]))
+ const previousProjects=previous.filter(project=>!project.budget)
  const index=new Map(list.map(x=>[x.id,x])),done=new Set(),visiting=new Set()
  function compute(x){
   if(done.has(x))return
@@ -179,6 +181,28 @@ function schedule(list){
      return (k[1]==='I'?a:b)===dependencyLimit(y,k)
     })||before[0]
     reason=kind(x,limiting)+' · '+limiting.name
+   }
+  }
+  const old=prior.get(x.id)
+  // Shift manually planned successors by the change in the earliest compatible date.
+  // Keep any existing margin and avoid rebasing when the user edited the successor itself.
+  if(x.s===0&&!x.autoDates&&old?.s===0&&before.length&&
+     x.planA===old.planA&&x.planB===old.planB&&x.budget===old.budget&&
+     JSON.stringify(x.deps)===JSON.stringify(old.deps)&&JSON.stringify(x.links)===JSON.stringify(old.links)){
+   const oldBefore=old.budget?previousProjects:old.deps.map(id=>prior.get(id))
+   if(oldBefore.length&&oldBefore.every(Boolean)){
+    const oldMinimum=compatibleInterval(old,oldBefore,'',span)
+    const newMinimum=compatibleInterval(x,before,'',span)
+    if(oldMinimum&&newMinimum&&oldMinimum.start!==newMinimum.start){
+     const margin=Math.max(0,period(oldMinimum.start,old.a)-1)
+     a=offset(newMinimum.start,margin)
+     b=offset(a,span)
+     if(!a||!b)throw Error('O cronograma excede o intervalo de datas.')
+     x.planA=a
+     x.planB=b
+     const predecessor=before.find(t=>t.a!==prior.get(t.id)?.a||t.b!==prior.get(t.id)?.b)||before[0]
+     reason=kind(x,predecessor)+' · '+predecessor.name
+    }
    }
   }
   for(let y of before){
@@ -218,6 +242,7 @@ function forecast(x,old,alreadyCompleted=false){
   if(x.s===3||!old?.s)copy.planB=copy.b
   schedule(list)
  }
+ schedule(list,L)
  return {copy,list}
 }
 function bindDates(x,old,allowed){
@@ -846,7 +871,7 @@ async function refresh(force=false){
 }
 async function writeWork(o,base){
  let next=structuredClone(o)
- schedule(next.list)
+ schedule(next.list,base?.list)
  for(let i=0;i<5;i++){
   try{return {...next,...await api('works',next)}}catch(e){
    if(e.status!==409||!base)throw e
@@ -856,6 +881,7 @@ async function writeWork(o,base){
    if(columnOrderChanged(base.list,o.list))throw Error('A obra mudou. Atualize o Kanban e refaça a ordenação.')
    restoreAutomaticDates(latest.list)
    next=merge(base,o,latest)
+   schedule(next.list,latest.list)
   }
  }
  throw Error('A obra recebeu várias alterações. Tente novamente.')
@@ -980,7 +1006,7 @@ function historyView(area,findBox,page=panel,endpoint='team?'){
   const term=box.value.trim().toLowerCase()
   rows.innerHTML=page.events.filter(e=>[e.actor,e.target,e.action,when(e.created)].join(' ').toLowerCase().includes(term)).map(e=>{
    const title='<div><b>'+E(e.action)+'</b><small>'+E(e.target)+'</small></div><div>'+E(e.actor)+'<small>'+when(e.created)+'</small></div>'
-   return e.detailed?'<details class="audit"><summary class="history">'+title+'</summary><div class="diff" data-event="'+e.id+'"></div></details>':'<div class="history">'+title+(e.detailed===0?'<small>Registro anterior, sem detalhes.</small>':'')+'</div>'
+   return e.detailed?'<details class="audit"><summary class="history">'+title+'</summary><div class="diff" data-event="'+e.id+'"></div></details>':'<div class="history">'+title+(e.detailed===0&&e.action!=='Login realizado'?'<small>Registro anterior, sem detalhes.</small>':'')+'</div>'
   }).join('')||'<p>Nenhum registro encontrado.</p>'
   for(const item of rows.querySelectorAll('details'))item.ontoggle=async()=>{
    const el=item.querySelector('.diff')

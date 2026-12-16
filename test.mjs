@@ -107,6 +107,9 @@ test('Código por e-mail e configuração do proprietário',async()=>{
  assert.equal((await call('verify',admin,deliveries.at(-1).code)).status,200)
  opts.site.email='other@example.org'
  assert.equal((await trial()).status,403)
+ const log=db.prepare('SELECT actor,action,target,created FROM activity ORDER BY id').all().results
+ assert.equal(log.length,3)
+ assert.ok(log.every(e=>e.actor===admin&&e.action==='Login realizado'&&e.target==='Acesso ao Project Flow'&&Number.isInteger(e.created)))
  db.close()
 })
 test('Setor, orçamento facultativo, permissões e histórico completo',async()=>{
@@ -428,4 +431,24 @@ test('Alterar o predecessor antecipa e adia previsões automáticas em cadeia',(
  assert.equal(result.legacyAutomatic,true)
  assert.deepEqual(JSON.parse(JSON.stringify(result.early)),[[-14,-12],[-12,-10],[-4,-2],[-7,-6]])
  assert.deepEqual(JSON.parse(JSON.stringify(result.late)),[[-5,-3],[-3,-1],[-3,-1],[-7,-6]])
+})
+
+test('Ao editar um predecessor, a prévia e o salvamento deslocam projetos com datas manuais',()=>{
+ const result=vm.runInNewContext(js.slice(0,js.indexOf("$('#works').innerHTML"))+`
+ const main=task(20,'Arquitetura','',0,0,5,[],[],0)
+ const manual={...task(21,'Estrutura','',0,8,10,[20],[],1),autoDates:false}
+ const downstream={...task(22,'Elétrica','',0,11,13,[21],[],2),autoDates:false}
+ const completed=task(23,'Obra existente','',3,11,12,[21],[],1)
+ L=schedule([main,manual,downstream,completed])
+ const serialize=list=>list.filter(t=>t.id!==main.id).sort((a,b)=>a.id-b.id)
+  .map(t=>[t.a,t.b].map(value=>(Date.parse(value)-Date.parse(now))/day))
+ const edit=()=>({...main,planA:date(0),planB:date(10)})
+ const proposed=forecast(edit(),main).list
+ const saved=schedule([edit(),{...manual},{...downstream},{...completed}],L)
+ const stable=schedule(saved.map(t=>({...t})),saved)
+ const earlier=schedule([{...saved[0],planB:date(2)},...saved.slice(1).map(t=>({...t}))],saved)
+ ;({preview:serialize(proposed),saved:serialize(saved),stable:serialize(stable),earlier:serialize(earlier)})
+ `,{})
+ const expected=[[13,15],[16,18],[11,12]]
+ assert.deepEqual(JSON.parse(JSON.stringify(result)),{preview:expected,saved:expected,stable:expected,earlier:[[5,7],[8,10],[11,12]]})
 })
