@@ -54,6 +54,14 @@ dialog:has(#admin){width:min(860px,96vw);max-height:90vh}
 .title{flex-wrap:wrap}.audit{border-top:1px solid #dee6e8}.audit .history{border:0;cursor:pointer}.audit article{padding:12px;background:#f4f8f8;cursor:auto;overflow-wrap:anywhere}.audit p{white-space:pre-wrap;margin:8px 0;line-height:1.45}.audit summary:hover{background:#f2f8f5}.audit del{color:#923931}.audit ins{color:#07624f;text-decoration:none}.audit small{display:block}.audit .diff{padding:0 4px 12px;overflow-wrap:anywhere}
 .sectorChoices{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0 14px}.sectorChoices button{padding:6px 11px;font-size:13px;border:1px solid #ccd9dc;border-radius:8px}.sectorChoices button[aria-pressed=true]{color:#fff;background:#057960;border-color:#057960}
 #activity{margin:24px 0;padding:14px;border:1px solid #dce6e6;border-radius:10px;background:white}#activity>summary{cursor:pointer;font-weight:bold}#activity>div{margin-top:12px}#admin .workline.grow{min-width:0;width:auto}.col article.drop-before{box-shadow:0 -3px #057960}.col article.drop-after{box-shadow:0 3px #057960}
+.board .kanban-card{
+ border-inline-start:7px solid var(--card-accent);
+ background:linear-gradient(150deg,var(--card-tint),white);
+}
+.board .kanban-card .icon{background:var(--card-tint);color:var(--card-ink)}
+.board .kanban-card .avatar{background:var(--card-tint);color:var(--card-ink)}
+.board .kanban-card .person{border-top-color:#19253126}
+.board .kanban-card .late{color:#9c2929}
 .color-choice{display:flex;align-items:center;gap:8px}.color-choice select{flex:1}.color-choice>span{width:18px;height:18px;border:1px solid #becbd1;border-radius:5px;flex:none}
 </style>
 <header><div class="row"><svg style="width:35px;height:36px" viewBox="0 0 36 36"><path fill="#057960" d="M1 10L18 1 35 10 18 19Z"/><path fill="#18aa88" d="M1 18l5-3 12 6 12-6 5 3-17 9z"/><path fill="#057960" d="M1 26l5-3 12 6 12-6 5 3-17 9z"/></svg><strong>Project Flow</strong></div><span class="divider"></span><button class="plain" id="works" disabled onclick="projects()"></button><button class="plain right" id="sync" onclick="refresh(true)">Conectando…</button><button hidden class="plain" id="members" onclick="section=0;openAdmin()">Administração</button><button disabled class="plain" id="backup" onclick="dataMenu()" title="Dados e backup"></button><span class="avatar" id="who"></span><a href="/" onclick="exitFlow(event)" id="exit" hidden>Sair</a></header>
@@ -227,8 +235,21 @@ async function suggestOwners(list){
   // The optional field still accepts text if the directory is unavailable.
  }
 }
-function card(x){const accent=cardColor(x.color);let c=accent||tones[x.type],n=pending(x).length,b=blocked(x).length,initial=x.owner.split(/ +/).slice(0,2).map(a=>a[0]).join('').toUpperCase()
-return '<article'+(accent?' style="border-inline-start:4px solid '+accent+';background:'+accent+'0b"':'')+' data-project="'+x.id+'" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" draggable="'+(!readOnly)+'"  ondragstart="drag='+x.id+'" ondragend="drag=null;clearDrop()" onclick="edit('+x.id+')"><div class="row"><span class="icon" style="background:'+c+'16;color:'+c+'">'+I(types[x.type])+'</span><span class="code">PF-'+String(x.id+1).padStart(3,'0')+'</span><span class="right muted">'+I('more')+'</span></div><h3>'+E(x.name)+'</h3><div class="meta row '+(late(x)?'late':'')+'">'+I('date')+fmt(x.a)+' – '+fmt(x.b)+(x.reason?'<span class="tag gray" title="'+E(x.reason)+'">Ajustado · '+x.reason.slice(0,2)+'</span>':'')+(n?'<span class="tag">'+I('issue')+n+(n>1?' pendências':' pendência')+'</span>':'')+waits(x)+'</div><div class="person"><span class="avatar" style="color:'+c+';background:'+c+'19">'+E(initial||'?')+'</span>'+E(x.owner||'Sem responsável')+'</div></article>'}
+// Keep saved color values stable while strengthening their appearance in the Kanban.
+const vividAccents={
+ '#1d4ed8':'#2563eb',
+ '#0f766e':'#0d9488',
+ '#7e22ce':'#9333ea',
+ '#c2410c':'#f97316',
+ '#be123c':'#e11d48',
+ '#475569':'#64748b'
+}
+function card(x){
+ const ink=cardColor(x.color)||tones[x.type]||'#475569'
+ const accent=vividAccents[ink]||ink
+ const n=pending(x).length
+ const initial=x.owner.split(/ +/).slice(0,2).map(a=>a[0]).join('').toUpperCase()
+return '<article class="kanban-card" style="--card-accent:'+accent+';--card-tint:'+accent+'30;--card-ink:'+ink+'" data-project="'+x.id+'" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" draggable="'+(!readOnly)+'"  ondragstart="drag='+x.id+'" ondragend="drag=null;clearDrop()" onclick="edit('+x.id+')"><div class="row"><span class="icon">'+I(types[x.type])+'</span><span class="code">PF-'+String(x.id+1).padStart(3,'0')+'</span><span class="right muted">'+I('more')+'</span></div><h3>'+E(x.name)+'</h3><div class="meta row '+(late(x)?'late':'')+'">'+I('date')+fmt(x.a)+' – '+fmt(x.b)+(x.reason?'<span class="tag gray" title="'+E(x.reason)+'">Ajustado · '+x.reason.slice(0,2)+'</span>':'')+(n?'<span class="tag">'+I('issue')+n+(n>1?' pendências':' pendência')+'</span>':'')+waits(x)+'</div><div class="person"><span class="avatar">'+E(initial||'?')+'</span>'+E(x.owner||'Sem responsável')+'</div></article>'}
 function validate(x){
 if(x.budget&&x.s&&!L.some(t=>!t.budget))return 'Cadastre pelo menos um projeto antes de iniciar o orçamento.'
 if(!x.name.trim())return 'Informe o nome do projeto.'
@@ -388,7 +409,8 @@ bindProject(x,preview)
 const colorSelect=$('#editor').elements.namedItem('color')
 const disciplineSelect=$('#editor').elements.namedItem('type')
 const updateColor=()=>{
- $('#cardColorPreview').style.backgroundColor=cardColor(colorSelect.value)||tones[disciplineSelect.value]
+ const color=cardColor(colorSelect.value)||tones[disciplineSelect.value]
+ $('#cardColorPreview').style.backgroundColor=vividAccents[color]||color
 }
 $('#editor').addEventListener('change',event=>{
  if(event.target.matches('[name=color],[name=type],[name=preset]'))updateColor()
