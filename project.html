@@ -151,22 +151,34 @@ function bindDates(x,old,allowed){
  const form=$('#editor'),field=form.elements,a=field.namedItem('start'),b=field.namedItem('end'),n=field.namedItem('duration'),out=$('#forecast')
  const alreadyCompleted=field.namedItem('alreadyCompleted')
  const historical=()=>!!alreadyCompleted?.checked
+ const effectiveDates=()=>historical()?[a.value||now,b.value||now]:[a.value,b.value]
  a.value=x.planA;b.value=x.planB;n.value=period(a.value,b.value)
  alreadyCompleted?.addEventListener('change',()=>{
   const active=historical()
   field.namedItem('state').disabled=active
   $('#startLabel').textContent=active?'Início realizado':'Início planejado'
   $('#endLabel').textContent=active?'Término realizado':'Término planejado'
+  a.required=b.required=!active
+  n.readOnly=active
   a.max=b.max=active?now:'9999-12-31'
-  if(active&&a.value===x.planA&&b.value===x.planB){a.value=b.value=n.value=''}
+  if(active&&a.value===x.planA&&b.value===x.planB){a.value=b.value=''}
+  if(!active){
+   if(!a.value)a.value=x.planA
+   if(!b.value)b.value=x.planB
+   n.value=period(a.value,b.value)
+  }
   preview()
  })
  function read(){
   const f=new FormData(form)
-  return {s:historical()?3:+f.get('state'),a:a.value,b:b.value,planA:a.value,planB:b.value,deps:x.budget?[]:allowed.filter(y=>f.get('rel'+y.id)).map(y=>y.id),links:Object.fromEntries(allowed.filter(y=>f.get('rel'+y.id)).map(y=>[y.id,f.get('rel'+y.id)]))}
+  const [start,end]=effectiveDates()
+  return {s:historical()?3:+f.get('state'),a:start,b:end,planA:start,planB:end,deps:x.budget?[]:allowed.filter(y=>f.get('rel'+y.id)).map(y=>y.id),links:Object.fromEntries(allowed.filter(y=>f.get('rel'+y.id)).map(y=>[y.id,f.get('rel'+y.id)]))}
  }
  function preview(){
-  if(!validDay(a.value)||!validDay(b.value)||b.value<a.value){out.textContent='Confira o início e o término.';return}
+  const [start,end]=effectiveDates()
+  const valid=validDay(start)&&validDay(end)&&end>=start
+  if(historical())n.value=valid?period(start,end):''
+  if(!valid){out.textContent='Confira o início e o término.';return}
   try{
    const {copy,list}=forecast({...x,...read()},old,historical())
    const changed=list.filter(t=>t!==copy&&(get(t.id).a!==t.a||get(t.id).b!==t.b))
@@ -177,8 +189,10 @@ function bindDates(x,old,allowed){
   }catch(e){out.textContent=e.message}
  }
  form.addEventListener('input',e=>{
-  if(e.target===b&&a.value&&b.value)n.value=period(a.value,b.value)
-  if((e.target===a||e.target===n)&&a.value&&n.validity.valid)b.value=offset(a.value,+n.value-1)
+  if(!historical()){
+   if(e.target===b&&a.value&&b.value)n.value=period(a.value,b.value)
+   if((e.target===a||e.target===n)&&a.value&&n.validity.valid)b.value=offset(a.value,+n.value-1)
+  }
   if(e.target.matches('[name=start],[name=end],[name=duration],[name=state],[name^=rel]'))preview()
  })
  preview()
@@ -440,7 +454,7 @@ function edit(id=null,s=0){if(readOnly&&id===null)return;
 let old=get(id),x=old?structuredClone(old):task(Math.max(-1,...L.map(y=>y.id))+1,'','',s,0,7,[],[],8)
 function reaches(y){return y.id===id||deps(y).some(reaches)}
 let allowed=L.filter(y=>!y.budget&&!reaches(y))
-show(old?'Editar projeto':'Novo projeto','<form id="editor">'+projectFields(x,old)+(old?'':'<label class="row"><input type="checkbox" name="alreadyCompleted" aria-describedby="completedHint"> Projeto já concluído</label><small id="completedHint">Informe as datas realizadas. As etapas informadas serão salvas como concluídas.</small>')+'<label>Responsável (opcional)<input name="owner" list="names" placeholder="Selecione ou digite um nome" value="'+E(x.owner)+'"></label><datalist id="names">'+L.map(y=>'<option value="'+E(y.owner)+'">').join('')+'</datalist><label>Cor do cartão<span class="color-choice"><span id="cardColorPreview" aria-hidden="true"></span><select name="color">'+colorOptions(x.color)+'</select></span></label><div class="row"><label class="grow">Situação<select name="state">'+options(states,x.s)+'</select></label><label class="grow">Disciplina<select name="type" '+(x.budget?'disabled':'')+'>'+options(disciplines,x.type).replace('value="7"','value="7" disabled')+'</select></label></div><div class="row"><label class="grow"><span id="startLabel">Início planejado</span><input type="date" required name="start" max="9999-12-31"></label><label class="grow"><span id="endLabel">Término planejado</span><input type="date" required name="end" max="9999-12-31"></label></div><label class="row duration">Duração em dias corridos<input name="duration" type="number" min="1" step="1" required></label><div id="forecast" aria-live="polite"></div><fieldset><legend>Dependências</legend><p class="linkhint">Escolha a relação entre cada predecessor e esta etapa. A primeira letra indica o evento do predecessor e a segunda, o desta etapa.<span id="budgetHint" '+(x.budget?'':'hidden')+'> O orçamento mantém vínculo com todos os projetos.</span></p>'+(allowed.map(y=>relationMenu(x,y)).join('')||'Sem predecessores disponíveis.')+'</fieldset><label>Etapas</label><div id="items"></div><div class="row"><input id="newitem" class="grow" placeholder="Descrever etapa"><button type="button" id="add">Adicionar</button></div><label>Observações<textarea name="notes">'+E(x.notes)+'</textarea></label><div class="row foot">'+(old&&!readOnly?'<button type="button" class="plain late" id="remove">Excluir projeto</button>':'')+'<button class="primary right">Salvar</button></div></form>')
+show(old?'Editar projeto':'Novo projeto','<form id="editor">'+projectFields(x,old)+(old?'':'<label class="row"><input type="checkbox" name="alreadyCompleted" aria-describedby="completedHint"> Projeto já concluído</label><small id="completedHint">As datas são opcionais. O sistema usa a data de hoje em cada campo em branco e salva as etapas informadas como concluídas.</small>')+'<label>Responsável (opcional)<input name="owner" list="names" placeholder="Selecione ou digite um nome" value="'+E(x.owner)+'"></label><datalist id="names">'+L.map(y=>'<option value="'+E(y.owner)+'">').join('')+'</datalist><label>Cor do cartão<span class="color-choice"><span id="cardColorPreview" aria-hidden="true"></span><select name="color">'+colorOptions(x.color)+'</select></span></label><div class="row"><label class="grow">Situação<select name="state">'+options(states,x.s)+'</select></label><label class="grow">Disciplina<select name="type" '+(x.budget?'disabled':'')+'>'+options(disciplines,x.type).replace('value="7"','value="7" disabled')+'</select></label></div><div class="row"><label class="grow"><span id="startLabel">Início planejado</span><input type="date" required name="start" max="9999-12-31"></label><label class="grow"><span id="endLabel">Término planejado</span><input type="date" required name="end" max="9999-12-31"></label></div><label class="row duration">Duração em dias corridos<input name="duration" type="number" min="1" step="1" required></label><div id="forecast" aria-live="polite"></div><fieldset><legend>Dependências</legend><p class="linkhint">Escolha a relação entre cada predecessor e esta etapa. A primeira letra indica o evento do predecessor e a segunda, o desta etapa.<span id="budgetHint" '+(x.budget?'':'hidden')+'> O orçamento mantém vínculo com todos os projetos.</span></p>'+(allowed.map(y=>relationMenu(x,y)).join('')||'Sem predecessores disponíveis.')+'</fieldset><label>Etapas</label><div id="items"></div><div class="row"><input id="newitem" class="grow" placeholder="Descrever etapa"><button type="button" id="add">Adicionar</button></div><label>Observações<textarea name="notes">'+E(x.notes)+'</textarea></label><div class="row foot">'+(old&&!readOnly?'<button type="button" class="plain late" id="remove">Excluir projeto</button>':'')+'<button class="primary right">Salvar</button></div></form>')
 const {read:readDates,preview}=bindDates(x,old,allowed)
 bindProject(x,preview)
 const colorSelect=$('#editor').elements.namedItem('color')

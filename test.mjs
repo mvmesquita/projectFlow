@@ -273,3 +273,28 @@ test('Registro de projeto já concluído conserva as datas realizadas e encerra 
   assert.equal((await team(request,db,{login:'root@example.org'},'root@example.org')).status,200)
  }finally{db.close()}
 })
+
+test('Datas em branco no cadastro de projeto concluído assumem a data atual',()=>{
+ const formFields=Object.fromEntries(['start','end','duration','state','alreadyCompleted'].map(name=>[name,{value:'',required:true}]))
+ let toggle
+ formFields.alreadyCompleted.addEventListener=(_,handler)=>{toggle=handler}
+ const ui={editor:{elements:{namedItem:name=>formFields[name]},addEventListener(){}},forecast:{},startLabel:{},endLabel:{}}
+ const {read,now}=vm.runInNewContext(js.slice(0,js.indexOf("$('#works').innerHTML"))+`
+ L=[]
+ ;({read:bindDates(task(11,'Orçamento','',0,0,7,[],[],7),undefined,[]).read,now})
+ `,{document:{querySelector:key=>ui[key.slice(1)]},FormData:class{get(){return null}}})
+ formFields.alreadyCompleted.checked=true
+ toggle()
+ assert.equal(formFields.start.required,false)
+ assert.equal(formFields.end.required,false)
+ assert.equal(read().planA,now)
+ assert.equal(read().planB,now)
+ assert.equal(formFields.duration.value,1)
+ formFields.start.value='2020-01-02'
+ assert.equal(read().planA,'2020-01-02')
+ assert.equal(read().planB,now)
+ formFields.alreadyCompleted.checked=false
+ toggle()
+ assert.equal(formFields.start.required,true)
+ assert.equal(formFields.end.required,true)
+})

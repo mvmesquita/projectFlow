@@ -54,7 +54,7 @@ A conta indicada em `FLOW_ADMIN` é a proprietária. Só ela pode cadastrar, alt
 
 A aba **Obras** consolida atrasos e etapas, excluindo demonstrações dos totais. A aba **Histórico** mostra gravações de obras e mudanças de cadastro de todos os usuários em lotes de 100. Abra um registro novo para ver as diferenças. Eventos anteriores à atualização mantêm o resumo original. Alterações descartadas, tentativas recusadas e consultas não são gravações. O histórico pode conter dados excluídos da tela, inclusive nomes e etapas, e fica restrito à administração. Monitore o espaço do D1.
 
-Para excluir, abra o projeto e confirme em **Excluir projeto**. As etapas do projeto e os vínculos correspondentes saem do cronograma. Os demais projetos são preservados e suas datas recalculadas. Uma obra pode ficar vazia. Para incluir o orçamento, use **Novo projeto → Orçamento da obra**. Cada obra admite um único orçamento, vinculado aos demais projetos. Em obras em andamento, use **Novo projeto → Projeto já concluído** para registrar as datas realizadas e salvar as etapas informadas como concluídas.
+Para excluir, abra o projeto e confirme em **Excluir projeto**. As etapas do projeto e os vínculos correspondentes saem do cronograma. Os demais projetos são preservados e suas datas recalculadas. Uma obra pode ficar vazia. Para incluir o orçamento, use **Novo projeto → Orçamento da obra**. Cada obra admite um único orçamento, vinculado aos demais projetos. Em obras em andamento, use **Novo projeto → Projeto já concluído** para salvar as etapas informadas como concluídas. Cada data realizada em branco assume a data de hoje.
 
 ## Operação da equipe
 
