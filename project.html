@@ -144,6 +144,19 @@ function baseline(x){
   x.planA=x.a;x.planB=x.b
  }
 }
+function restoreAutomaticDates(list){
+ const index=new Map(list.map(project=>[project.id,project]))
+ for(const project of list){
+  if(project.autoDates!==undefined||project.s!==0)continue
+  const predecessors=project.budget?list.filter(t=>!t.budget):project.deps.map(id=>index.get(id))
+  if(!predecessors.length||predecessors.some(t=>!t))continue
+  const {planA,planB}=project
+  if(!validDay(planA)||!validDay(planB)||planB<planA)continue
+  const compatible=compatibleInterval(project,predecessors,'',period(planA,planB)-1)
+  // Earlier versions saved the automatically filled dates without recording their origin.
+  if(compatible?.start===planA&&compatible.end===planB)project.autoDates=true
+ }
+}
 function schedule(list){
  const index=new Map(list.map(x=>[x.id,x])),done=new Set(),visiting=new Set()
  function compute(x){
@@ -154,8 +167,21 @@ function schedule(list){
   let a=x.planA,b=x.planB,span=period(a,b)-1,reason=''
   if(!validDay(a)||!validDay(b)||span<0)throw Error('Confira as datas do projeto.')
   const before=x.budget?list.filter(y=>!y.budget):x.deps.map(id=>index.get(id))
+  for(const y of before)compute(y)
+  if(x.autoDates&&x.s===0&&before.length){
+   const compatible=compatibleInterval(x,before,'',span)
+   if(!compatible)throw Error('O cronograma excede o intervalo de datas.')
+   a=compatible.start
+   b=compatible.end
+   if(a!==x.planA||b!==x.planB){
+    const limiting=before.find(y=>{
+     const k=kind(x,y)
+     return (k[1]==='I'?a:b)===dependencyLimit(y,k)
+    })||before[0]
+    reason=kind(x,limiting)+' · '+limiting.name
+   }
+  }
   for(let y of before){
-   compute(y)
    if(x.s===3)continue
    const k=kind(x,y),finish=k[1]==='T'
    const limit=dependencyLimit(y,k)
@@ -199,9 +225,12 @@ function bindDates(x,old,allowed){
  const form=$('#editor'),field=form.elements,a=field.namedItem('start'),b=field.namedItem('end'),n=field.namedItem('duration'),out=$('#forecast')
  const alreadyCompleted=field.namedItem('alreadyCompleted')
  const historical=()=>!!alreadyCompleted?.checked
+ let autoDates=x.autoDates
  const realizedFields=()=>historical()||old?.s===3&&field.namedItem('state').value==='3'
  const effectiveDates=()=>historical()?[a.value||now,b.value||now]:[a.value,b.value]
- a.value=x.planA;b.value=x.planB;n.value=period(a.value,b.value)
+ a.value=autoDates&&x.s===0?x.a:x.planA
+ b.value=autoDates&&x.s===0?x.b:x.planB
+ n.value=period(a.value,b.value)
  alreadyCompleted?.addEventListener('change',()=>{
   const active=historical()
   field.namedItem('state').disabled=active
@@ -225,7 +254,7 @@ function bindDates(x,old,allowed){
  function read(){
   const f=new FormData(form)
   const [start,end]=effectiveDates()
-  return {s:historical()?3:+f.get('state'),a:start,b:end,planA:start,planB:end,deps:x.budget?[]:allowed.filter(y=>f.get('rel'+y.id)).map(y=>y.id),links:Object.fromEntries(allowed.filter(y=>f.get('rel'+y.id)).map(y=>[y.id,f.get('rel'+y.id)]))}
+  return {s:historical()?3:+f.get('state'),autoDates,a:start,b:end,planA:start,planB:end,deps:x.budget?[]:allowed.filter(y=>f.get('rel'+y.id)).map(y=>y.id),links:Object.fromEntries(allowed.filter(y=>f.get('rel'+y.id)).map(y=>[y.id,f.get('rel'+y.id)]))}
  }
  function renderSuggestion(project,predecessors){
   if(!realizedFields()||!predecessors.length)return ''
@@ -267,7 +296,10 @@ function bindDates(x,old,allowed){
    const heading=realizedFields()?'Datas realizadas':predecessors.length&&!hasConflict?'Previsão compatível':'Previsão'
    out.innerHTML='<b>'+heading+' · '+br(copy.a)+' a '+br(copy.b)+'</b> ('+period(copy.a,copy.b)+' dias)'+(copy.reason?'<br>Definida por '+E(copy.reason):'')+dependencyDates(copy,predecessors)+renderSuggestion(copy,predecessors)+
    (dateError?'<p class="late">'+E(dateError)+'</p>':'')+
-   (changed.length?'<details><summary>Outras etapas afetadas ('+changed.length+')</summary>'+changed.map(t=>E(t.name)+' · '+br(t.a)+' a '+br(t.b)).join('<br>')+'</details>':'')+
+   (changed.length?'<details open><summary>Projetos com datas recalculadas ('+changed.length+')</summary>'+changed.map(t=>{
+    const previous=get(t.id)
+    return E(t.name)+' · '+br(previous.a)+' a '+br(previous.b)+' → '+br(t.a)+' a '+br(t.b)
+   }).join('<br>')+'</details>':'')+
    (conflicts.length?'<div class="late">Datas preservadas em conflito · '+conflicts.map(t=>E(t.name)).join(', ')+'</div>':'')
   }catch(e){out.innerHTML='<p class="late">'+E(e.message)+'</p>'+limits}
  }
@@ -281,8 +313,10 @@ function bindDates(x,old,allowed){
     a.value=suggestion.start
     b.value=suggestion.end
     n.value=span+1
+    if(draft.s===0)autoDates=true
    }
   }
+  if(e.target===a||e.target===b)autoDates=false
   if(e.target.name==='state')syncDateFields()
   if(!realizedFields()){
    if(e.target===b&&a.value&&b.value)n.value=period(a.value,b.value)
@@ -663,7 +697,7 @@ function merge(base,local,remote){
   if(!same(comparable(a),comparable(c))){
    if(!b||!c)clash(a.name)
 
-   const groups=[['s','planA','planB','deps','links'],['type','name','custom','standard','detail'],['owner'],['color'],['notes'],['items']]
+   const groups=[['s','planA','planB','deps','links','autoDates'],['type','name','custom','standard','detail'],['owner'],['color'],['notes'],['items']]
    for(const keys of groups){
     const modified=(x,y)=>keys.some(k=>!same(x[k],y[k]))
     if(!modified(a,b))continue
@@ -756,7 +790,10 @@ async function api(path,body){
 function statusText(label,error=false){let el=$('#sync');el.textContent=label;el.classList.toggle('late',error);el.title=w?.author?'Última edição de '+w.author+' em '+new Date(w.updated).toLocaleString('pt-BR'):label}
 function lock(val){busy=val;document.querySelector('main').inert=val;document.querySelector('header').inert=val;generation++}
 function adopt(works,id){
- works.forEach(o=>schedule(o.list))
+ for(const work of works){
+  restoreAutomaticDates(work.list)
+  schedule(work.list)
+ }
  db={works,i:Math.max(0,works.findIndex(o=>o.id===id))}
  snapshot=structuredClone(db)
  try{localStorage.setItem('flowSelection',db.works[db.i].id)}catch{}
@@ -817,6 +854,7 @@ async function writeWork(o,base){
    const latest=(await api('works')).works.find(x=>x.id===base.id)
    if(!latest)throw Error('A obra foi excluída. Você pode baixar sua edição como rascunho.')
    if(columnOrderChanged(base.list,o.list))throw Error('A obra mudou. Atualize o Kanban e refaça a ordenação.')
+   restoreAutomaticDates(latest.list)
    next=merge(base,o,latest)
   }
  }
@@ -968,7 +1006,7 @@ function historyView(area,findBox,page=panel,endpoint='team?'){
  paint()
 }
 function auditDiff(a,b){
- const labels={name:'Nome',role:'Perfil',active:'Acesso',sector:'Setor',color:'Cor do cartão',login:'Conta',s:'Situação',owner:'Responsável',a:'Início previsto',b:'Término previsto',planA:'Início planejado',planB:'Término planejado',reason:'Ajuste',notes:'Observações',items:'Etapas',deps:'Predecessores',links:'Relações',type:'Disciplina',budget:'Orçamento',detail:'Complemento',standard:'Padrão',custom:'Personalizado',demo:'Demonstração'}
+ const labels={name:'Nome',role:'Perfil',active:'Acesso',sector:'Setor',color:'Cor do cartão',login:'Conta',s:'Situação',owner:'Responsável',a:'Início previsto',b:'Término previsto',autoDates:'Datas automáticas',planA:'Início planejado',planB:'Término planejado',reason:'Ajuste',notes:'Observações',items:'Etapas',deps:'Predecessores',links:'Relações',type:'Disciplina',budget:'Orçamento',detail:'Complemento',standard:'Padrão',custom:'Personalizado',demo:'Demonstração'}
  const code=id=>'PF-'+String(+id+1).padStart(3,'0')
  function format(k,v){
   if(k==='color')return cardColorLabel(v)

@@ -406,3 +406,26 @@ test('Selecionar TI, II, TT ou IT preenche as datas mantendo a duração',()=>{
  assert.ok(combined.a>=editor.predecessor.b)
  assert.equal(combined.b,editor.other.b)
 })
+
+test('Alterar o predecessor antecipa e adia previsões automáticas em cadeia',()=>{
+ const result=vm.runInNewContext(js.slice(0,js.indexOf("$('#works').innerHTML"))+`
+ const parent=task(10,'Arquitetura','',0,-12,-9,[],[],0)
+ const auto={...task(11,'Estrutura','',0,-9,-7,[10],[],1),autoDates:true}
+ const legacy=task(12,'Instalações','',0,-7,-5,[11],[],2)
+ const manual={...task(13,'Climatização','',0,-4,-2,[11],[],4),autoDates:false}
+ const realized=task(14,'Levantamento','',3,-7,-6,[11],[],9)
+ const projects=schedule([parent,auto,legacy,manual,realized])
+ restoreAutomaticDates(projects)
+ const revised=(start,end)=>{
+  const list=projects.map(t=>({...t}))
+  list[0].planA=date(start)
+  list[0].planB=date(end)
+  const result=schedule(list)
+  return result.slice(1).map(t=>[t.a,t.b].map(value=>(Date.parse(value)-Date.parse(now))/day))
+ }
+ ;({legacyAutomatic:legacy.autoDates,early:revised(-17,-14),late:revised(-8,-5)})
+ `,{})
+ assert.equal(result.legacyAutomatic,true)
+ assert.deepEqual(JSON.parse(JSON.stringify(result.early)),[[-14,-12],[-12,-10],[-4,-2],[-7,-6]])
+ assert.deepEqual(JSON.parse(JSON.stringify(result.late)),[[-5,-3],[-3,-1],[-3,-1],[-7,-6]])
+})
