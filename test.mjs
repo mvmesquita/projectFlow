@@ -433,22 +433,40 @@ test('Alterar o predecessor antecipa e adia previsões automáticas em cadeia',(
  assert.deepEqual(JSON.parse(JSON.stringify(result.late)),[[-5,-3],[-3,-1],[-3,-1],[-7,-6]])
 })
 
-test('Ao editar um predecessor, a prévia e o salvamento deslocam projetos com datas manuais',()=>{
+test('Ao editar um predecessor, a prévia e o salvamento deslocam projetos com datas manuais e realizadas',()=>{
  const result=vm.runInNewContext(js.slice(0,js.indexOf("$('#works').innerHTML"))+`
- const main=task(20,'Arquitetura','',0,0,5,[],[],0)
- const manual={...task(21,'Estrutura','',0,8,10,[20],[],1),autoDates:false}
- const downstream={...task(22,'Elétrica','',0,11,13,[21],[],2),autoDates:false}
- const completed=task(23,'Obra existente','',3,11,12,[21],[],1)
+ const main=task(20,'Arquitetura','',0,-30,-25,[],[],0)
+ const manual={...task(21,'Estrutura','',0,-22,-20,[20],[],1),autoDates:false}
+ const downstream={...task(22,'Elétrica','',0,-19,-17,[21],[],2),autoDates:false}
+ const completed=task(23,'Obra existente','',3,-19,-18,[21],[],1)
  L=schedule([main,manual,downstream,completed])
  const serialize=list=>list.filter(t=>t.id!==main.id).sort((a,b)=>a.id-b.id)
   .map(t=>[t.a,t.b].map(value=>(Date.parse(value)-Date.parse(now))/day))
- const edit=()=>({...main,planA:date(0),planB:date(10)})
+ const edit=()=>({...main,planA:date(-30),planB:date(-20)})
  const proposed=forecast(edit(),main).list
  const saved=schedule([edit(),{...manual},{...downstream},{...completed}],L)
  const stable=schedule(saved.map(t=>({...t})),saved)
- const earlier=schedule([{...saved[0],planB:date(2)},...saved.slice(1).map(t=>({...t}))],saved)
+ const earlier=schedule([{...saved[0],planB:date(-28)},...saved.slice(1).map(t=>({...t}))],saved)
  ;({preview:serialize(proposed),saved:serialize(saved),stable:serialize(stable),earlier:serialize(earlier)})
  `,{})
- const expected=[[13,15],[16,18],[11,12]]
- assert.deepEqual(JSON.parse(JSON.stringify(result)),{preview:expected,saved:expected,stable:expected,earlier:[[5,7],[8,10],[11,12]]})
+ const expected=[[-17,-15],[-14,-12],[-15,-14]]
+ assert.deepEqual(JSON.parse(JSON.stringify(result)),{preview:expected,saved:expected,stable:expected,earlier:[[-25,-23],[-22,-20],[-15,-14]]})
+})
+
+test('Recalcular um projeto concluído preserva a duração e rejeita datas futuras',()=>{
+ const planner=js.slice(0,js.indexOf("$('#works').innerHTML"))
+ const result=vm.runInNewContext(planner+`
+  const predecessor=task(30,'Arquitetura','',3,-12,-8,[],[],0)
+  const child={...task(31,'Estrutura','',3,-8,-6,[30],[],1),links:{30:'TI'}}
+  L=schedule([predecessor,child])
+  const review=end=>forecast({...predecessor,planB:date(end)},predecessor).list.find(t=>t.id===31)
+  const shifted=review(-5)
+  let error=''
+  try{review(-1)}catch(e){error=e.message}
+  ;({start:shifted.a,end:shifted.b,status:shifted.s,expected:[date(-5),date(-3)],error})
+ `,{})
+ assert.equal(result.status,3)
+ assert.equal(result.start,result.expected[0])
+ assert.equal(result.end,result.expected[1])
+ assert.match(result.error,/datas realizadas de “Estrutura” depois de hoje/)
 })

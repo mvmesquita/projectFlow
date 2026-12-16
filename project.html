@@ -184,6 +184,23 @@ function schedule(list,previous=[]){
    }
   }
   const old=prior.get(x.id)
+  if(old?.s>0&&old.s===x.s){
+   const affected=before.find(predecessor=>{
+    const previous=prior.get(predecessor.id)
+    return previous&&(predecessor.a!==previous.a||predecessor.b!==previous.b)&&
+     conflict({...x,a,b},predecessor)
+   })
+   if(affected){
+    const compatible=compatibleInterval(x,before,a,span)
+    if(!compatible)throw Error('Não há um intervalo compatível para “'+x.name+'”.')
+    if(compatible.start>now||(x.s===3&&compatible.end>now)){
+     throw Error('O novo cronograma colocaria datas realizadas de “'+x.name+'” depois de hoje. Confira as datas do predecessor.')
+    }
+    a=x.planA=compatible.start
+    b=x.planB=compatible.end
+    reason=kind(x,affected)+' · '+affected.name
+   }
+  }
   // Shift manually planned successors by the change in the earliest compatible date.
   // Keep any existing margin and avoid rebasing when the user edited the successor itself.
   if(x.s===0&&!x.autoDates&&old?.s===0&&before.length&&
@@ -697,7 +714,7 @@ let legend='<div class="legend">'+Object.entries(relations).map(([k,v])=>'<span>
 let pick='<select aria-label="Mostrar vínculos de" onchange="focusId=this.value;draw()" style="max-width:100%"><option value="">Todos os vínculos</option>'+rows.filter(x=>deps(x).length).map(x=>'<option value="'+x.id+'" '+(String(x.id)===focusId?'selected':'')+'>Predecessores de '+E(x.name)+'</option>').join('')+'</select>'
 let shifted=rows.filter(x=>x.reason)
 let report=shifted.length?'<details class="changes"><summary>Ajustes automáticos ('+shifted.length+')</summary>'+shifted.map(x=>'<button class="plain" onclick="edit('+x.id+')"><b>'+E(x.name)+'</b> '+br(x.planA)+' a '+br(x.planB)+' → '+br(x.a)+' a '+br(x.b)+' · '+E(x.reason)+'</button>').join('')+'</details>':''
-return legend+pick+report+'<p class="meta">Projetos em ordem de início previsto. Cada vínculo permite a mesma data do início ou do término de referência do predecessor. O cálculo usa dias corridos e preserva inícios já registrados e projetos concluídos.</p>'+(warn.length?'<p class="error">Conflitos de datas<br>'+warn.join('<br>')+'</p>':'')+'<div class="wrap"><div class="chart" style="width:'+W+'px;background:repeating-linear-gradient(90deg,#edf0f2 0 1px,transparent 1px '+unit*scale+'px);background-position:255px 0">'+html+'<svg>'+lines+'</svg></div></div>'}
+return legend+pick+report+'<p class="meta">Projetos em ordem de início previsto. Cada vínculo permite a mesma data do início ou do término de referência do predecessor. O cálculo usa dias corridos. Alterações em predecessores ajustam datas incompatíveis dos projetos dependentes.</p>'+(warn.length?'<p class="error">Conflitos de datas<br>'+warn.join('<br>')+'</p>':'')+'<div class="wrap"><div class="chart" style="width:'+W+'px;background:repeating-linear-gradient(90deg,#edf0f2 0 1px,transparent 1px '+unit*scale+'px);background-position:255px 0">'+html+'<svg>'+lines+'</svg></div></div>'}
 function filterMenu(){show('Filtros','<label>Responsável<select id="person"><option value="">Todos</option>'+[...new Set(L.map(x=>x.owner).filter(Boolean))].map(n=>'<option '+(n===owner?'selected':'')+'>'+E(n)+'</option>').join('')+'</select></label><label>Condição<select id="condition"><option value="">Todas</option><option value="late">Em atraso</option><option value="blocked">Aguardando outros projetos</option><option value="pending">Com etapas abertas</option></select></label><div class="row foot"><button id="clear">Limpar</button><button class="primary right" id="apply">Aplicar</button></div>');$('#condition').value=filter;$('#clear').onclick=()=>{owner=filter=$('#q').value='';save()};$('#apply').onclick=()=>{owner=$('#person').value;filter=$('#condition').value;save()}}
 function projects(){show('Obras',db.works.map((o,i)=>'<button style="margin-top:10px;width:100%" onclick="db.i='+i+';reset();save()">'+I('works')+E(o.name)+(o.demo?' (exemplo)':'')+'</button>').join('')+'<button class="primary foot" onclick="renameWork(true)">+ Nova obra</button>')}
 function renameWork(create=false){if(readOnly)return;show(create?'Nova obra':'Renomear obra','<form><label>Nome da obra<input required maxlength="100" value="'+(create?'':E(w.name))+'"></label><button class="primary foot">Salvar</button></form>');$('form').onsubmit=e=>{e.preventDefault();let name=$('form input').value.trim();if(!name)return fail('Informe um nome.');if(create){db.i=db.works.push({name,list:[]})-1;reset()}else w.name=name;save()}}
