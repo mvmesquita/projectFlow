@@ -63,6 +63,7 @@ dialog:has(#admin){width:min(860px,96vw);max-height:90vh}
 .board .kanban-card .person{border-top-color:#19253126}
 .board .kanban-card .late{color:#9c2929}
 .color-choice{display:flex;align-items:center;gap:8px}.color-choice select{flex:1}.color-choice>span{width:18px;height:18px;border:1px solid #becbd1;border-radius:5px;flex:none}
+.stage-progress{margin:12px 0 0}.stage-progress strong{font-size:14px;letter-spacing:normal;color:#192531}.stage-progress progress{display:block;width:100%;height:8px;margin-top:6px;border:0;border-radius:9px;overflow:hidden;background:#19253121;accent-color:var(--card-accent)}.stage-progress progress::-webkit-progress-bar{background:#19253121}.stage-progress progress::-webkit-progress-value{background:var(--card-accent);border-radius:9px}.stage-progress progress::-moz-progress-bar{background:var(--card-accent);border-radius:9px}
 </style>
 <header><div class="row"><svg style="width:35px;height:36px" viewBox="0 0 36 36"><path fill="#057960" d="M1 10L18 1 35 10 18 19Z"/><path fill="#18aa88" d="M1 18l5-3 12 6 12-6 5 3-17 9z"/><path fill="#057960" d="M1 26l5-3 12 6 12-6 5 3-17 9z"/></svg><strong>Project Flow</strong></div><span class="divider"></span><button class="plain" id="works" disabled onclick="projects()"></button><button class="plain right" id="sync" onclick="refresh(true)">Conectando…</button><button hidden class="plain" id="members" onclick="section=0;openAdmin()">Administração</button><button disabled class="plain" id="backup" onclick="dataMenu()" title="Dados e backup"></button><span class="avatar" id="who"></span><a href="/" onclick="exitFlow(event)" id="exit" hidden>Sair</a></header>
 <main><div id="gate"><h2>Project Flow</h2><p id="problem">Carregando obras da equipe…</p><button onclick="refresh(true)">Atualizar</button><a id="signin" href="/" target="_top">Entrar na conta</a></div><button id="legacy" hidden onclick="dataMenu()">Obras locais encontradas · Revisar importação</button><div id="top"></div><div class="row bar" hidden><nav></nav><div class="search right"><input type="search" id="q" placeholder="Buscar projeto..." oninput="draw()"></div><button id="filters" onclick="filterMenu()"></button></div><div id="content"></div><details id="activity" hidden><summary>Histórico de ações da equipe</summary><div></div></details></main><dialog id="modal"></dialog><div id="toast" role="status"></div>
@@ -193,8 +194,8 @@ if(!w){
 }
 L=schedule(w.list)
 let n=L.filter(x=>x.s===3).length,p=Math.round(n*100/(L.length||1)),issues=L.flatMap(pending).length
-$('#top').innerHTML='<div class="row title"><h1>'+E(w.name)+'</h1><button class="plain" aria-label="Renomear obra" onclick="renameWork()">'+I('edit')+'</button><button class="primary right" onclick="edit()">'+I('plus')+' Novo projeto</button>'+(!L.some(t=>t.budget)?'<button onclick="edit(null,0,true)">+ Orçamento da obra</button>':'')+'</div><div class="row meta summary"><div class="progress"><div style="width:'+p+'%"></div></div><b style="color:#057960">'+p+'%</b> · '+n+' de '+L.length+' etapas concluídas '+(w.demo?'<span class="tag gray">Demonstração</span>':'')+'</div>'
-$('nav').innerHTML=['Kanban','Gantt','Pendências'].map((t,i)=>'<button class="'+(i===view?'on':'')+'" onclick="view='+i+';draw()">'+I(['board','chart','issue'][i])+t+(i===2?'<span class="count">'+issues+'</span>':'')+'</button>').join('')
+$('#top').innerHTML='<div class="row title"><h1>'+E(w.name)+'</h1><button class="plain" aria-label="Renomear obra" onclick="renameWork()">'+I('edit')+'</button><button class="primary right" onclick="edit()">'+I('plus')+' Novo projeto</button>'+(!L.some(t=>t.budget)?'<button onclick="edit(null,0,true)">+ Orçamento da obra</button>':'')+'</div><div class="row meta summary"><div class="progress"><div style="width:'+p+'%"></div></div><b style="color:#057960">'+p+'%</b> · '+n+' de '+L.length+' projetos concluídos '+(w.demo?'<span class="tag gray">Demonstração</span>':'')+'</div>'
+$('nav').innerHTML=['Kanban','Gantt','Etapas'].map((t,i)=>'<button class="'+(i===view?'on':'')+'" onclick="view='+i+';draw()">'+I(['board','chart','issue'][i])+t+(i===2?'<span class="count">'+issues+'</span>':'')+'</button>').join('')
 $('#filters').innerHTML=I('filter')+'Filtros'+(owner||filter?' •':'')
 let A=L.filter(x=>(!owner||x.owner===owner)&&(!filter||(filter==='late'?late(x):filter==='blocked'?blocked(x).length:pending(x).length))&&[x.name,x.owner,...x.items.map(i=>i.t)].join(' ').toLowerCase().includes($('#q').value.toLowerCase().trim()))
 $('#content').innerHTML=!A.length?'<p>Nenhum projeto encontrado.</p>':view===1?gantt(A):view===2?issuesView(A):'<div class="board">'+states.map((s,j)=>{let B=A.filter(x=>x.s===j);return '<section class="col" ondragover="dragOver(event)" ondragleave="if(!this.contains(event.relatedTarget))clearDrop()" ondrop="dropCard(event,'+j+')"><div class="row head">'+I(icons[j],colors[j])+s+'<span class="count">'+B.length+'</span><button class="right plain" aria-label="Adicionar em '+s+'" onclick="edit(null,'+j+')">'+I('plus')+'</button></div>'+B.map(card).join('')+'</section>'}).join('')+'</div>'
@@ -244,19 +245,38 @@ const vividAccents={
  '#be123c':'#e11d48',
  '#475569':'#64748b'
 }
+function projectAccent(ink){
+ return vividAccents[ink]||ink
+}
+function projectInk(project){
+ return cardColor(project.color)||tones[project.type]||'#475569'
+}
+function contrastText(hex){
+ const channels=hex.slice(1).match(/../g).map(value=>parseInt(value,16)/255)
+ const linear=channels.map(value=>value<=0.04045?value/12.92:((value+0.055)/1.055)**2.4)
+ const luminance=0.2126*linear[0]+0.7152*linear[1]+0.0722*linear[2]
+ return luminance>0.179?'#000':'#fff'
+}
+function stageProgress(project){
+ const total=project.items.length
+ if(!total)return '<p class="stage-progress meta">Sem etapas cadastradas</p>'
+ const done=project.items.filter(item=>item.ok).length
+ const percent=Math.floor(100*done/total)
+ return '<div class="stage-progress"><div class="row meta"><strong>'+percent+'%</strong><span>'+done+' de '+total+' etapas concluídas</span></div>'+
+  '<progress value="'+done+'" max="'+total+'" aria-label="Etapas concluídas"></progress></div>'
+}
 function card(x){
- const ink=cardColor(x.color)||tones[x.type]||'#475569'
- const accent=vividAccents[ink]||ink
- const n=pending(x).length
+ const ink=projectInk(x)
+ const accent=projectAccent(ink)
  const initial=x.owner.split(/ +/).slice(0,2).map(a=>a[0]).join('').toUpperCase()
-return '<article class="kanban-card" style="--card-accent:'+accent+';--card-tint:'+accent+'30;--card-ink:'+ink+'" data-project="'+x.id+'" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" draggable="'+(!readOnly)+'"  ondragstart="drag='+x.id+'" ondragend="drag=null;clearDrop()" onclick="edit('+x.id+')"><div class="row"><span class="icon">'+I(types[x.type])+'</span><span class="code">PF-'+String(x.id+1).padStart(3,'0')+'</span><span class="right muted">'+I('more')+'</span></div><h3>'+E(x.name)+'</h3><div class="meta row '+(late(x)?'late':'')+'">'+I('date')+fmt(x.a)+' – '+fmt(x.b)+(x.reason?'<span class="tag gray" title="'+E(x.reason)+'">Ajustado · '+x.reason.slice(0,2)+'</span>':'')+(n?'<span class="tag">'+I('issue')+n+(n>1?' pendências':' pendência')+'</span>':'')+waits(x)+'</div><div class="person"><span class="avatar">'+E(initial||'?')+'</span>'+E(x.owner||'Sem responsável')+'</div></article>'}
+return '<article class="kanban-card" style="--card-accent:'+accent+';--card-tint:'+accent+'30;--card-ink:'+ink+'" data-project="'+x.id+'" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" draggable="'+(!readOnly)+'"  ondragstart="drag='+x.id+'" ondragend="drag=null;clearDrop()" onclick="edit('+x.id+')"><div class="row"><span class="icon">'+I(types[x.type])+'</span><span class="code">PF-'+String(x.id+1).padStart(3,'0')+'</span><span class="right muted">'+I('more')+'</span></div><h3>'+E(x.name)+'</h3><div class="meta row '+(late(x)?'late':'')+'">'+I('date')+fmt(x.a)+' – '+fmt(x.b)+(x.reason?'<span class="tag gray" title="'+E(x.reason)+'">Ajustado · '+x.reason.slice(0,2)+'</span>':'')+waits(x)+'</div>'+stageProgress(x)+'<div class="person"><span class="avatar">'+E(initial||'?')+'</span>'+E(x.owner||'Sem responsável')+'</div></article>'}
 function validate(x){
 if(x.budget&&x.s&&!L.some(t=>!t.budget))return 'Cadastre pelo menos um projeto antes de iniciar o orçamento.'
 if(!x.name.trim())return 'Informe o nome do projeto.'
 if(x.b<x.a)return 'O término deve ser igual ou posterior ao início.'
 let unmet=deps(x).filter(y=>invalid(x,y))
 if(unmet.length)return unmet.map(y=>{let k=kind(x,y);return k+' · Para '+(k[1]==='I'?'iniciar':'concluir')+', aguarde o '+(k[0]==='I'?'início':'término')+' de “'+y.name+'”.'}).join(' ')
-if(x.s===3&&pending(x).length)return 'Resolva as pendências antes de concluir.'
+if(x.s===3&&pending(x).length)return 'Conclua todas as etapas antes de concluir o projeto.'
 if(!x.budget){
  let next=L.find(t=>(t.budget||t.deps.includes(x.id))&&invalid(t,x))
  if(next)return kind(next,x)+' · “'+next.name+'” depende desta etapa. '+(kind(next,x)[1]==='I'?'Retorne essa etapa para A iniciar.':'Reabra essa etapa antes de alterar o predecessor.')
@@ -403,24 +423,24 @@ if(budget&&L.some(t=>t.budget))return
 let old=get(id),x=old?structuredClone(old):task(Math.max(-1,...L.map(y=>y.id))+1,budget?'Orçamento da obra':'',budget?'GOO':'',s,0,7,[],[],budget?7:8)
 function reaches(y){return y.id===id||deps(y).some(reaches)}
 let allowed=L.filter(y=>!y.budget&&!reaches(y))
-show(old?'Editar etapa':'Novo projeto','<form id="editor">'+projectFields(x,old)+'<label>Responsável (opcional)<input name="owner" list="names" placeholder="Selecione ou digite um nome" value="'+E(x.owner)+'"></label><datalist id="names">'+L.map(y=>'<option value="'+E(y.owner)+'">').join('')+'</datalist><label>Cor do cartão<span class="color-choice"><span id="cardColorPreview" aria-hidden="true"></span><select name="color">'+colorOptions(x.color)+'</select></span></label><div class="row"><label class="grow">Situação<select name="state">'+options(states,x.s)+'</select></label><label class="grow">Disciplina<select name="type" '+(x.budget?'disabled':'')+'>'+options(disciplines,x.type).replace('value="7"','value="7" disabled')+'</select></label></div><div class="row"><label class="grow">Início planejado<input type="date" required name="start" max="9999-12-31"></label><label class="grow">Término planejado<input type="date" required name="end" max="9999-12-31"></label></div><label class="row duration">Duração em dias corridos<input name="duration" type="number" min="1" step="1" required></label><div id="forecast" aria-live="polite"></div><fieldset><legend>Dependências</legend><p class="linkhint">Escolha a relação entre cada predecessor e esta etapa. A primeira letra indica o evento do predecessor e a segunda, o desta etapa.<span id="budgetHint" '+(x.budget?'':'hidden')+'> O orçamento mantém vínculo com todos os projetos.</span></p>'+(allowed.map(y=>relationMenu(x,y)).join('')||'Sem predecessores disponíveis.')+'</fieldset><label>Pendências</label><div id="items"></div><div class="row"><input id="newitem" class="grow" placeholder="Descrever pendência"><button type="button" id="add">Adicionar</button></div><label>Observações<textarea name="notes">'+E(x.notes)+'</textarea></label><div class="row foot">'+(old&&!readOnly?'<button type="button" class="plain late" id="remove">Excluir projeto</button>':'')+'<button class="primary right">Salvar</button></div></form>')
+show(old?'Editar projeto':'Novo projeto','<form id="editor">'+projectFields(x,old)+'<label>Responsável (opcional)<input name="owner" list="names" placeholder="Selecione ou digite um nome" value="'+E(x.owner)+'"></label><datalist id="names">'+L.map(y=>'<option value="'+E(y.owner)+'">').join('')+'</datalist><label>Cor do cartão<span class="color-choice"><span id="cardColorPreview" aria-hidden="true"></span><select name="color">'+colorOptions(x.color)+'</select></span></label><div class="row"><label class="grow">Situação<select name="state">'+options(states,x.s)+'</select></label><label class="grow">Disciplina<select name="type" '+(x.budget?'disabled':'')+'>'+options(disciplines,x.type).replace('value="7"','value="7" disabled')+'</select></label></div><div class="row"><label class="grow">Início planejado<input type="date" required name="start" max="9999-12-31"></label><label class="grow">Término planejado<input type="date" required name="end" max="9999-12-31"></label></div><label class="row duration">Duração em dias corridos<input name="duration" type="number" min="1" step="1" required></label><div id="forecast" aria-live="polite"></div><fieldset><legend>Dependências</legend><p class="linkhint">Escolha a relação entre cada predecessor e esta etapa. A primeira letra indica o evento do predecessor e a segunda, o desta etapa.<span id="budgetHint" '+(x.budget?'':'hidden')+'> O orçamento mantém vínculo com todos os projetos.</span></p>'+(allowed.map(y=>relationMenu(x,y)).join('')||'Sem predecessores disponíveis.')+'</fieldset><label>Etapas</label><div id="items"></div><div class="row"><input id="newitem" class="grow" placeholder="Descrever etapa"><button type="button" id="add">Adicionar</button></div><label>Observações<textarea name="notes">'+E(x.notes)+'</textarea></label><div class="row foot">'+(old&&!readOnly?'<button type="button" class="plain late" id="remove">Excluir projeto</button>':'')+'<button class="primary right">Salvar</button></div></form>')
 const {read:readDates,preview}=bindDates(x,old,allowed)
 bindProject(x,preview)
 const colorSelect=$('#editor').elements.namedItem('color')
 const disciplineSelect=$('#editor').elements.namedItem('type')
 const updateColor=()=>{
  const color=cardColor(colorSelect.value)||tones[disciplineSelect.value]
- $('#cardColorPreview').style.backgroundColor=vividAccents[color]||color
+ $('#cardColorPreview').style.backgroundColor=projectAccent(color)
 }
 $('#editor').addEventListener('change',event=>{
  if(event.target.matches('[name=color],[name=type],[name=preset]'))updateColor()
 })
 updateColor()
 if(!readOnly)suggestOwners($('#names'))
-function list(){$('#items').innerHTML=x.items.map((i,j)=>'<div class="row"><label class="grow"><input type="checkbox" '+(i.ok?'checked':'')+'> '+E(i.t)+'</label><button type="button" class="plain" aria-label="Remover pendência">'+I('close')+'</button></div>').join('');$('#items').querySelectorAll('.row').forEach((el,j)=>{el.querySelector('input').onchange=e=>x.items[j].ok=e.target.checked;el.querySelector('button').onclick=()=>{x.items.splice(j,1);list()}})}
+function list(){$('#items').innerHTML=x.items.map((i,j)=>'<div class="row"><label class="grow"><input type="checkbox" '+(i.ok?'checked':'')+'> '+E(i.t)+'</label><button type="button" class="plain" aria-label="Remover etapa">'+I('close')+'</button></div>').join('');$('#items').querySelectorAll('.row').forEach((el,j)=>{el.querySelector('input').onchange=e=>x.items[j].ok=e.target.checked;el.querySelector('button').onclick=()=>{x.items.splice(j,1);list()}})}
 list()
 if(readOnly){
- $('#modal h2').textContent='Consultar etapa'
+ $('#modal h2').textContent='Consultar projeto'
  $('#editor').querySelectorAll('input,select,textarea,button').forEach(el=>el.disabled=true)
  $('#editor').onsubmit=e=>e.preventDefault()
  return
@@ -430,7 +450,7 @@ $('#newitem').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#add').cli
 if($('#remove'))$('#remove').onclick=()=>{
  const affected=L.filter(t=>t.id!==id&&(t.budget||t.deps.includes(id)))
  const note=affected.length?'\n\nOs vínculos com '+affected.map(t=>t.name).join(', ')+' serão removidos. As datas serão recalculadas.':''
- if(!confirm('Excluir “'+old.name+'” e suas pendências?'+note+'\n\nOs demais projetos serão mantidos.'))return
+ if(!confirm('Excluir “'+old.name+'” e suas etapas?'+note+'\n\nOs demais projetos serão mantidos.'))return
  w.list=L.filter(t=>t.id!==id).map(t=>{
   const copy=structuredClone(t)
   copy.deps=copy.deps.filter(k=>k!==id)
@@ -451,8 +471,8 @@ try{
 if(owner&&owner!==x.owner)owner=''
 save()}
 }
-function issuesView(A){return A.flatMap(x=>x.items.map((i,j)=>({x,i,j}))).sort((a,b)=>a.i.ok-b.i.ok).map(({x,i,j})=>'<article class="row"><input style="width:19px;height:19px" aria-label="Resolver pendência" '+(readOnly?'disabled':'')+' type="checkbox"  '+(i.ok?'checked':'')+' onchange="resolveItem('+x.id+','+j+')"><div class="grow" onclick="edit('+x.id+')">'+(i.ok?'<s>'+E(i.t)+'</s>':E(i.t))+'<br><small>'+E(x.name)+' · '+E(x.owner||'Sem responsável')+' · '+fmt(x.b)+'</small></div><button class="plain" onclick="edit('+x.id+')">'+I('edit')+'</button></article>').join('')||'Nenhuma pendência registrada.'}
-function resolveItem(id,j){if(readOnly)return;let x=get(id);if(x.s===3){toast('Reabra o projeto antes de reativar a pendência.');draw();return}x.items[j].ok=!x.items[j].ok;save()}
+function issuesView(A){return A.flatMap(x=>x.items.map((i,j)=>({x,i,j}))).sort((a,b)=>a.i.ok-b.i.ok).map(({x,i,j})=>'<article class="row"><input style="width:19px;height:19px" aria-label="Concluir ou reabrir etapa" '+(readOnly?'disabled':'')+' type="checkbox"  '+(i.ok?'checked':'')+' onchange="resolveItem('+x.id+','+j+')"><div class="grow" onclick="edit('+x.id+')">'+(i.ok?'<s>'+E(i.t)+'</s>':E(i.t))+'<br><small>'+E(x.name)+' · '+E(x.owner||'Sem responsável')+' · '+fmt(x.b)+'</small></div><button class="plain" onclick="edit('+x.id+')">'+I('edit')+'</button></article>').join('')||'Nenhuma etapa cadastrada.'}
+function resolveItem(id,j){if(readOnly)return;let x=get(id);if(x.s===3){toast('Reabra o projeto antes de reativar a etapa.');draw();return}x.items[j].ok=!x.items[j].ok;save()}
 let focusId=''
 function gantt(A){
 let rows=[],visit=x=>{if(!rows.includes(x)){deps(x).forEach(visit);rows.push(x)}}
@@ -462,8 +482,8 @@ let start=Math.min(...rows.map(x=>Date.parse(x.a))),days=(Math.max(...rows.map(x
 let html='<div class="line"><button>Projetos e etapas</button>'
 for(let j=0;j<days;j+=unit)html+='<small style="position:absolute;left:'+(255+j*scale)+'px">'+fmt(new Date(start+j*day).toISOString().slice(0,10))+'</small>'
 html+='</div>'
-rows.forEach((x,i)=>{let left=pos(x.a),cy=96+i*64,c=colors[x.s]
-html+='<div class="line"><button onclick="edit('+x.id+')">'+I(types[x.type],c)+'<span>'+E(x.name)+'</span></button><div class="block" title="'+E(x.name)+' · '+x.a+' a '+x.b+' · '+states[x.s]+'" onclick="edit('+x.id+')" style="left:'+left+'px;width:'+(end(x)-left)+'px;color:white;background:'+c+'">'+(end(x)-left>110?fmt(x.a)+' – '+fmt(x.b):'&nbsp;')+'</div></div>'
+rows.forEach((x,i)=>{let left=pos(x.a),cy=96+i*64,c=projectAccent(projectInk(x))
+html+='<div class="line"><button onclick="edit('+x.id+')">'+I(types[x.type],c)+'<span>'+E(x.name)+'</span></button><div class="block" title="'+E(x.name)+' · '+x.a+' a '+x.b+' · '+states[x.s]+'" onclick="edit('+x.id+')" style="left:'+left+'px;width:'+(end(x)-left)+'px;color:'+contrastText(c)+';background:'+c+'">'+(end(x)-left>110?fmt(x.a)+' – '+fmt(x.b):'&nbsp;')+'</div></div>'
 deps(x).forEach((y,j)=>{
  let k=kind(x,y),bad=conflict(x,y,k),color=bad?'#c13922':ink[k]
  let title=E(y.name)+' → '+E(x.name)+' ('+k+')'
@@ -481,8 +501,8 @@ let legend='<div class="legend">'+Object.entries(relations).map(([k,v])=>'<span>
 let pick='<select aria-label="Mostrar vínculos de" onchange="focusId=this.value;draw()" style="max-width:100%"><option value="">Todos os vínculos</option>'+rows.filter(x=>deps(x).length).map(x=>'<option value="'+x.id+'" '+(String(x.id)===focusId?'selected':'')+'>Predecessores de '+E(x.name)+'</option>').join('')+'</select>'
 let shifted=rows.filter(x=>x.reason)
 let report=shifted.length?'<details class="changes"><summary>Ajustes automáticos ('+shifted.length+')</summary>'+shifted.map(x=>'<button class="plain" onclick="edit('+x.id+')"><b>'+E(x.name)+'</b> '+br(x.planA)+' a '+br(x.planB)+' → '+br(x.a)+' a '+br(x.b)+' · '+E(x.reason)+'</button>').join('')+'</details>':''
-return legend+pick+report+'<p class="meta">Etapas em ordem de início previsto. TI exige início no dia seguinte ou depois. II, TT e IT permitem a mesma data. O cálculo usa dias corridos e preserva inícios já registrados e etapas concluídas.</p>'+(warn.length?'<p class="error">Conflitos de datas<br>'+warn.join('<br>')+'</p>':'')+'<div class="wrap"><div class="chart" style="width:'+W+'px;background:repeating-linear-gradient(90deg,#edf0f2 0 1px,transparent 1px '+unit*scale+'px);background-position:255px 0">'+html+'<svg>'+lines+'</svg></div></div>'}
-function filterMenu(){show('Filtros','<label>Responsável<select id="person"><option value="">Todos</option>'+[...new Set(L.map(x=>x.owner).filter(Boolean))].map(n=>'<option '+(n===owner?'selected':'')+'>'+E(n)+'</option>').join('')+'</select></label><label>Condição<select id="condition"><option value="">Todas</option><option value="late">Em atraso</option><option value="blocked">Aguardando outros projetos</option><option value="pending">Com pendências abertas</option></select></label><div class="row foot"><button id="clear">Limpar</button><button class="primary right" id="apply">Aplicar</button></div>');$('#condition').value=filter;$('#clear').onclick=()=>{owner=filter=$('#q').value='';save()};$('#apply').onclick=()=>{owner=$('#person').value;filter=$('#condition').value;save()}}
+return legend+pick+report+'<p class="meta">Projetos em ordem de início previsto. TI exige início no dia seguinte ou depois. II, TT e IT permitem a mesma data. O cálculo usa dias corridos e preserva inícios já registrados e projetos concluídos.</p>'+(warn.length?'<p class="error">Conflitos de datas<br>'+warn.join('<br>')+'</p>':'')+'<div class="wrap"><div class="chart" style="width:'+W+'px;background:repeating-linear-gradient(90deg,#edf0f2 0 1px,transparent 1px '+unit*scale+'px);background-position:255px 0">'+html+'<svg>'+lines+'</svg></div></div>'}
+function filterMenu(){show('Filtros','<label>Responsável<select id="person"><option value="">Todos</option>'+[...new Set(L.map(x=>x.owner).filter(Boolean))].map(n=>'<option '+(n===owner?'selected':'')+'>'+E(n)+'</option>').join('')+'</select></label><label>Condição<select id="condition"><option value="">Todas</option><option value="late">Em atraso</option><option value="blocked">Aguardando outros projetos</option><option value="pending">Com etapas abertas</option></select></label><div class="row foot"><button id="clear">Limpar</button><button class="primary right" id="apply">Aplicar</button></div>');$('#condition').value=filter;$('#clear').onclick=()=>{owner=filter=$('#q').value='';save()};$('#apply').onclick=()=>{owner=$('#person').value;filter=$('#condition').value;save()}}
 function projects(){show('Obras',db.works.map((o,i)=>'<button style="margin-top:10px;width:100%" onclick="db.i='+i+';reset();save()">'+I('works')+E(o.name)+(o.demo?' (exemplo)':'')+'</button>').join('')+'<button class="primary foot" onclick="renameWork(true)">+ Nova obra</button>')}
 function renameWork(create=false){if(readOnly)return;show(create?'Nova obra':'Renomear obra','<form><label>Nome da obra<input required maxlength="100" value="'+(create?'':E(w.name))+'"></label>'+(create?'<label class="row"><input type="checkbox" name="includeBudget" checked> Incluir o projeto Orçamento da obra</label>':'')+'<button class="primary foot">Salvar</button></form>');$('form').onsubmit=e=>{e.preventDefault();let name=$('form input').value.trim();if(!name)return fail('Informe um nome.');if(create){db.i=db.works.push({name,list:e.target.elements.includeBudget.checked?[task(0,'Orçamento da obra','GOO',0,14,21,[],[],7)]:[]})-1;reset()}else w.name=name;save()}}
 let snapshot,version=null,busy=false,generation=0,fetching=false,disconnected=false,hosted=false
@@ -743,11 +763,11 @@ function renderPanel(){
   }
   $('#lookup').oninput=$('#accountFilter').onchange=paint;paint()
  }else if(section===1){
-  area.innerHTML=metrics([['Obras',real.length],['Etapas em atraso',stages.filter(late).length],['Pendências',stages.flatMap(pending).length]])+'<div class="row">'+findBox+'</div><p class="meta">Os totais excluem demonstrações. Selecione a obra para abrir o Kanban.</p><div id="roster"></div>'
+  area.innerHTML=metrics([['Obras',real.length],['Projetos em atraso',stages.filter(late).length],['Etapas em aberto',stages.flatMap(pending).length]])+'<div class="row">'+findBox+'</div><p class="meta">Os totais excluem demonstrações. Selecione a obra para abrir o Kanban.</p><div id="roster"></div>'
   const paint=()=>{$('#roster').innerHTML=db.works.map((o,i)=>{
    if(!o.name.toLowerCase().includes($('#lookup').value.toLowerCase().trim()))return ''
    const done=o.list.filter(t=>t.s===3).length
-   return '<div class="row"><button class="workline grow" onclick="db.i='+i+';reset();save()"><span class="grow"><b>'+E(o.name)+(o.demo?' · Exemplo':'')+'</b><small>'+done+' de '+o.list.length+' etapas concluídas · '+o.list.flatMap(pending).length+' pendências · '+o.list.filter(late).length+' em atraso</small><small>Última edição por '+E(o.author)+' em '+when(o.updated)+'</small></span><b>'+Math.round(100*done/(o.list.length||1))+'%</b></button><button class="late" onclick="deleteWork('+i+')">Excluir obra</button></div>'
+   return '<div class="row"><button class="workline grow" onclick="db.i='+i+';reset();save()"><span class="grow"><b>'+E(o.name)+(o.demo?' · Exemplo':'')+'</b><small>'+done+' de '+o.list.length+' projetos concluídos · '+o.list.flatMap(pending).length+' etapas em aberto · '+o.list.filter(late).length+' em atraso</small><small>Última edição por '+E(o.author)+' em '+when(o.updated)+'</small></span><b>'+Math.round(100*done/(o.list.length||1))+'%</b></button><button class="late" onclick="deleteWork('+i+')">Excluir obra</button></div>'
   }).join('')||'<p>Nenhuma obra encontrada.</p>'}
   $('#lookup').oninput=paint;paint()
  }else{
@@ -759,7 +779,7 @@ function renderPanel(){
 function deleteWork(index){
  const work=db.works[index]
  if(!isAdmin||!work)return
- if(confirm('Excluir a obra “'+work.name+'” com todos os projetos e pendências? A exclusão ficará no histórico.')){
+ if(confirm('Excluir a obra “'+work.name+'” com todos os projetos e etapas? A exclusão ficará no histórico.')){
   openAdmin({action:'deleteWork',id:work.id,revision:work.revision})
  }
 }
@@ -811,7 +831,7 @@ function historyView(area,findBox,page=panel,endpoint='team?'){
  paint()
 }
 function auditDiff(a,b){
- const labels={name:'Nome',role:'Perfil',active:'Acesso',sector:'Setor',color:'Cor do cartão',login:'Conta',s:'Situação',owner:'Responsável',a:'Início previsto',b:'Término previsto',planA:'Início planejado',planB:'Término planejado',reason:'Ajuste',notes:'Observações',items:'Pendências',deps:'Predecessores',links:'Relações',type:'Disciplina',budget:'Orçamento',detail:'Complemento',standard:'Padrão',custom:'Personalizado',demo:'Demonstração'}
+ const labels={name:'Nome',role:'Perfil',active:'Acesso',sector:'Setor',color:'Cor do cartão',login:'Conta',s:'Situação',owner:'Responsável',a:'Início previsto',b:'Término previsto',planA:'Início planejado',planB:'Término planejado',reason:'Ajuste',notes:'Observações',items:'Etapas',deps:'Predecessores',links:'Relações',type:'Disciplina',budget:'Orçamento',detail:'Complemento',standard:'Padrão',custom:'Personalizado',demo:'Demonstração'}
  const code=id=>'PF-'+String(+id+1).padStart(3,'0')
  function format(k,v){
   if(k==='color')return cardColorLabel(v)
@@ -856,7 +876,7 @@ function personForm(i){
  picks.forEach(b=>b.onclick=()=>{sector.value=b.textContent;sector.oninput()})
  sector.oninput()
  r.disabled=profile
- r.onchange=()=>$('#scope').textContent=({admin:'Edita todas as obras, exclui projetos, consulta o histórico e gerencia colaboradores e leitores. Só o proprietário gerencia administradores.',editor:'Pode consultar, criar, editar e exportar obras, além de excluir projetos.',viewer:'Pode consultar todas as obras e pendências. A edição, a importação e o botão de backup ficam desativados.'})[r.value]
+ r.onchange=()=>$('#scope').textContent=({admin:'Edita todas as obras, exclui projetos, consulta o histórico e gerencia colaboradores e leitores. Só o proprietário gerencia administradores.',editor:'Pode consultar, criar, editar e exportar obras, além de excluir projetos.',viewer:'Pode consultar todas as obras e etapas. A edição, a importação e o botão de backup ficam desativados.'})[r.value]
  r.onchange()
  f.onsubmit=e=>{
   e.preventDefault()
