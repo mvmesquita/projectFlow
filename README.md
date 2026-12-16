@@ -50,11 +50,11 @@ A conta indicada em `FLOW_ADMIN` é a proprietária. Só ela pode cadastrar, alt
 | Colaborador | Consulta, cria, altera, importa e exporta obras. Não pode excluir projetos. |
 | Consulta | Visualiza todas as obras e pendências. O servidor bloqueia gravações. |
 
-**Suspender** interrompe o acesso à API até a reativação. **Remover** exclui apenas o cadastro de acesso. As obras permanecem na base. O campo Setor é opcional, pesquisável e pode ser preenchido nos cadastros existentes. O proprietário pode usar Editar perfil.
+**Suspender** interrompe o acesso à API até a reativação. **Remover** exclui apenas o cadastro de acesso. As obras permanecem na base. O campo Setor sugere GOO, GPE, GFO, GE, GME e GMA e também aceita texto livre. É opcional, pesquisável e pode ser preenchido nos cadastros existentes. O proprietário pode usar Editar perfil.
 
 A aba **Obras** consolida atrasos e pendências, excluindo demonstrações dos totais. A aba **Histórico** mostra gravações de obras e mudanças de cadastro de todos os usuários em lotes de 100. Abra um registro novo para ver as diferenças. Eventos anteriores à atualização mantêm o resumo original. Alterações descartadas, tentativas recusadas e consultas não são gravações. O histórico pode conter dados excluídos da tela, inclusive nomes e pendências, e fica restrito à administração. Monitore o espaço do D1.
 
-Para excluir, abra a etapa e confirme em **Excluir projeto**. As pendências do projeto e os vínculos correspondentes saem do cronograma. Os demais projetos são preservados e suas datas recalculadas. Uma obra pode ficar vazia. Na ausência do orçamento, **+ Orçamento da obra** cria uma nova etapa final, sem recuperar os dados antigos. Obras novas continuam recebendo o orçamento por padrão.
+Para excluir, abra a etapa e confirme em **Excluir projeto**. As pendências do projeto e os vínculos correspondentes saem do cronograma. Os demais projetos são preservados e suas datas recalculadas. Uma obra pode ficar vazia. Na ausência do orçamento, **+ Orçamento da obra** cria uma nova etapa final, sem recuperar os dados antigos. Em Nova obra, a inclusão do orçamento vem marcada por padrão. Se preferir, desmarque e inclua depois por Novo projeto → Orçamento da obra. Cada obra admite um único orçamento, vinculado aos demais projetos.
 
 ## Operação da equipe
 

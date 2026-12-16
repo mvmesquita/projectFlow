@@ -52,6 +52,7 @@ dialog:has(#admin){width:min(860px,96vw);max-height:90vh}
 @media(max-width:660px){.member{grid-template-columns:1fr 105px}.member .row{grid-column:1/-1;justify-content:flex-start}.stats>div{padding:8px}#admin .stats{gap:6px}#admin nav{gap:10px}#admin nav button{font-size:13px}.stats small{font-size:12px}#admin input{flex-basis:100%}}
 #gate input[readonly]{background:#f2f6f6}#gate button:disabled{opacity:.65;cursor:default}#gate .row{gap:8px}#gate p{line-height:1.5}#pinForm input,#enable input{font-size:22px;letter-spacing:6px}#admin nav{flex-wrap:wrap}.instructions{font-size:14px;line-height:1.7;padding-left:22px}.instructions a{color:#006550}#provider,#enable{max-width:500px}
 .title{flex-wrap:wrap}.audit{border-top:1px solid #dee6e8}.audit .history{border:0;cursor:pointer}.audit article{padding:12px;background:#f4f8f8;cursor:auto;overflow-wrap:anywhere}.audit p{white-space:pre-wrap;margin:8px 0;line-height:1.45}.audit summary:hover{background:#f2f8f5}.audit del{color:#923931}.audit ins{color:#07624f;text-decoration:none}.audit small{display:block}.audit .diff{padding:0 4px 12px;overflow-wrap:anywhere}
+.sectorChoices{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0 14px}.sectorChoices button{padding:6px 11px;font-size:13px;border:1px solid #ccd9dc;border-radius:8px}.sectorChoices button[aria-pressed=true]{color:#fff;background:#057960;border-color:#057960}
 </style>
 <header><div class="row"><svg style="width:35px;height:36px" viewBox="0 0 36 36"><path fill="#057960" d="M1 10L18 1 35 10 18 19Z"/><path fill="#18aa88" d="M1 18l5-3 12 6 12-6 5 3-17 9z"/><path fill="#057960" d="M1 26l5-3 12 6 12-6 5 3-17 9z"/></svg><strong>Project Flow</strong></div><span class="divider"></span><button class="plain" id="works" disabled onclick="projects()"></button><button class="plain right" id="sync" onclick="refresh(true)">Conectando…</button><button hidden class="plain" id="members" onclick="section=0;openAdmin()">Administração</button><button disabled class="plain" id="backup" onclick="dataMenu()" title="Dados e backup"></button><span class="avatar" id="who"></span><a href="/" onclick="exitFlow(event)" id="exit" hidden>Sair</a></header>
 <main><div id="gate"><h2>Project Flow</h2><p id="problem">Carregando obras da equipe…</p><button onclick="refresh(true)">Atualizar</button><a id="signin" href="/" target="_top">Entrar na conta</a></div><button id="legacy" hidden onclick="dataMenu()">Obras locais encontradas · Revisar importação</button><div id="top"></div><div class="row bar" hidden><nav></nav><div class="search right"><input type="search" id="q" placeholder="Buscar projeto..." oninput="draw()"></div><button id="filters" onclick="filterMenu()"></button></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" role="status"></div>
@@ -155,7 +156,7 @@ function bindDates(x,old,allowed){
   if(e.target.matches('[name=start],[name=end],[name=duration],[name=state],[name^=rel]'))preview()
  })
  preview()
- return read
+ return {read,preview}
 }
 function waits(x){
  let groups={I:[],T:[]}
@@ -214,36 +215,62 @@ const catalog=[
  ['Coordenação de projetos',6,['Compatibilização','Revisão integrada dos projetos']]
 ]
 const standards=new Map(catalog.flatMap(([,type,names])=>names.map(n=>[n,type])))
-function projectFields(x){
+function projectFields(x,old){
  if(x.budget)return '<label>Etapa<input name="title" readonly value="'+E(x.name)+'"></label>'
  const preset=x.custom?'other':standards.has(x.standard)&&x.name===projectName(x.standard,x.detail)?x.standard:standards.has(x.name)?x.name:x.name?'other':''
  const choices=catalog.map(([group,,names])=>'<optgroup label="'+E(group)+'">'+names.map(n=>'<option '+(preset===n?'selected':'')+'>'+E(n)+'</option>').join('')+'</optgroup>').join('')
- return '<label>Projeto<select required id="preset" name="preset"><option value="" disabled '+(!preset?'selected':'')+'>Selecione um projeto</option>'+choices+'<option value="other" '+(preset==='other'?'selected':'')+'>Outro projeto</option></select></label>'+
+ const budgetChoice=old?'':'<optgroup label="Orçamento"><option value="budget"'+(L.some(t=>t.budget)?' disabled>Orçamento da obra (já cadastrado)':'>Orçamento da obra')+'</option></optgroup>'
+ return '<label>Projeto<select required id="preset" name="preset"><option value="" disabled '+(!preset?'selected':'')+'>Selecione um projeto</option>'+choices+budgetChoice+'<option value="other" '+(preset==='other'?'selected':'')+'>Outro projeto</option></select></label>'+
  '<label id="customField" hidden>Nome do projeto<input maxlength="120" name="title" placeholder="Informe o nome do projeto" value="'+(preset==='other'?E(x.name):'')+'"></label>'+
  '<label id="detailField" hidden>Complemento (opcional)<input maxlength="60" name="detail" placeholder="Ex. Bloco A ou 2º pavimento" value="'+(standards.has(preset)?E(x.detail||''):'')+'"></label>'
 }
 function projectName(base,detail){return base+(detail?' · '+detail:'')}
-function bindProject(x){
+function bindProject(x,preview){
  if(x.budget)return
  let form=$('#editor').elements,select=form.namedItem('preset'),type=form.namedItem('type'),title=form.namedItem('title'),detail=form.namedItem('detail')
  let customType=x.type
  type.onchange=()=>{customType=+type.value}
  function sync(initial){
   let key=select.value,custom=key==='other'
+  const budget=key==='budget'
+  if(x.budget!==budget){
+   x.budget=budget
+   const responsible=form.namedItem('owner')
+   if(budget&&!responsible.value.trim()){
+    responsible.value='GOO'
+    responsible.dataset.suggested='1'
+    responsible.oninput=()=>delete responsible.dataset.suggested
+   }else if(!budget&&responsible.dataset.suggested){
+    responsible.value=''
+    delete responsible.dataset.suggested
+   }
+   $('#budgetHint').hidden=!budget
+   for(const field of $('#editor').querySelectorAll('select[name^=rel]')){
+    field.options[0].disabled=budget
+    if(budget){
+     field.dataset.previous=field.value
+     field.value=field.dataset.budget||field.value||'TI'
+    }else{
+     field.dataset.budget=field.value
+     field.value=field.dataset.previous||''
+    }
+   }
+   preview()
+  }
   $('#customField').hidden=!custom
   $('#detailField').hidden=!standards.has(key)
   title.disabled=!custom
   title.required=custom
   detail.disabled=!standards.has(key)
   type.disabled=!custom
-  type.value=initial&&x.name?x.type:custom?customType:standards.get(key)??8
+  type.value=budget?7:initial&&x.name?x.type:custom?customType:standards.get(key)??8
   if(!initial&&custom)title.focus()
  }
  select.onchange=()=>sync(false)
  sync(true)
 }
 function selectedProject(f,x){
- if(x.budget)return {name:x.name,type:7}
+ if(x.budget)return {name:x.name||'Orçamento da obra',type:7,budget:true}
  let key=f.get('preset')
  if(key==='other')return {custom:true,standard:null,detail:'',name:f.get('title').trim(),type:+f.get('type')}
  let detail=f.get('detail').trim()
@@ -254,9 +281,9 @@ if(budget&&L.some(t=>t.budget))return
 let old=get(id),x=old?structuredClone(old):task(Math.max(-1,...L.map(y=>y.id))+1,budget?'Orçamento da obra':'',budget?'GOO':'',s,0,7,[],[],budget?7:8)
 function reaches(y){return y.id===id||deps(y).some(reaches)}
 let allowed=L.filter(y=>!y.budget&&!reaches(y))
-show(old?'Editar etapa':'Novo projeto','<form id="editor">'+projectFields(x)+'<label>Responsável<input name="owner" list="names" value="'+E(x.owner)+'"></label><datalist id="names">'+L.map(y=>'<option value="'+E(y.owner)+'">').join('')+'</datalist><div class="row"><label class="grow">Situação<select name="state">'+options(states,x.s)+'</select></label><label class="grow">Disciplina<select name="type" '+(x.budget?'disabled':'')+'>'+options(disciplines,x.type).replace('value="7"','value="7" disabled')+'</select></label></div><div class="row"><label class="grow">Início planejado<input type="date" required name="start" max="9999-12-31"></label><label class="grow">Término planejado<input type="date" required name="end" max="9999-12-31"></label></div><label class="row duration">Duração em dias corridos<input name="duration" type="number" min="1" step="1" required></label><div id="forecast" aria-live="polite"></div><fieldset><legend>Dependências</legend><p class="linkhint">Escolha a relação entre cada predecessor e esta etapa. A primeira letra indica o evento do predecessor e a segunda, o desta etapa.'+(x.budget?' O orçamento mantém vínculo com todos os projetos.':'')+'</p>'+(allowed.map(y=>relationMenu(x,y)).join('')||'Sem predecessores disponíveis.')+'</fieldset><label>Pendências</label><div id="items"></div><div class="row"><input id="newitem" class="grow" placeholder="Descrever pendência"><button type="button" id="add">Adicionar</button></div><label>Observações<textarea name="notes">'+E(x.notes)+'</textarea></label><div class="row foot">'+(old&&isAdmin?'<button type="button" class="plain late" id="remove">Excluir projeto</button>':'')+'<button class="primary right">Salvar</button></div></form>')
-bindProject(x)
-const readDates=bindDates(x,old,allowed)
+show(old?'Editar etapa':'Novo projeto','<form id="editor">'+projectFields(x,old)+'<label>Responsável<input name="owner" list="names" value="'+E(x.owner)+'"></label><datalist id="names">'+L.map(y=>'<option value="'+E(y.owner)+'">').join('')+'</datalist><div class="row"><label class="grow">Situação<select name="state">'+options(states,x.s)+'</select></label><label class="grow">Disciplina<select name="type" '+(x.budget?'disabled':'')+'>'+options(disciplines,x.type).replace('value="7"','value="7" disabled')+'</select></label></div><div class="row"><label class="grow">Início planejado<input type="date" required name="start" max="9999-12-31"></label><label class="grow">Término planejado<input type="date" required name="end" max="9999-12-31"></label></div><label class="row duration">Duração em dias corridos<input name="duration" type="number" min="1" step="1" required></label><div id="forecast" aria-live="polite"></div><fieldset><legend>Dependências</legend><p class="linkhint">Escolha a relação entre cada predecessor e esta etapa. A primeira letra indica o evento do predecessor e a segunda, o desta etapa.<span id="budgetHint" '+(x.budget?'':'hidden')+'> O orçamento mantém vínculo com todos os projetos.</span></p>'+(allowed.map(y=>relationMenu(x,y)).join('')||'Sem predecessores disponíveis.')+'</fieldset><label>Pendências</label><div id="items"></div><div class="row"><input id="newitem" class="grow" placeholder="Descrever pendência"><button type="button" id="add">Adicionar</button></div><label>Observações<textarea name="notes">'+E(x.notes)+'</textarea></label><div class="row foot">'+(old&&isAdmin?'<button type="button" class="plain late" id="remove">Excluir projeto</button>':'')+'<button class="primary right">Salvar</button></div></form>')
+const {read:readDates,preview}=bindDates(x,old,allowed)
+bindProject(x,preview)
 function list(){$('#items').innerHTML=x.items.map((i,j)=>'<div class="row"><label class="grow"><input type="checkbox" '+(i.ok?'checked':'')+'> '+E(i.t)+'</label><button type="button" class="plain" aria-label="Remover pendência">'+I('close')+'</button></div>').join('');$('#items').querySelectorAll('.row').forEach((el,j)=>{el.querySelector('input').onchange=e=>x.items[j].ok=e.target.checked;el.querySelector('button').onclick=()=>{x.items.splice(j,1);list()}})}
 list()
 if(readOnly){
@@ -321,7 +348,7 @@ let report=shifted.length?'<details class="changes"><summary>Ajustes automático
 return legend+pick+report+'<p class="meta">Etapas em ordem de início previsto. TI exige início no dia seguinte ou depois. II, TT e IT permitem a mesma data. O cálculo usa dias corridos e preserva inícios já registrados e etapas concluídas.</p>'+(warn.length?'<p class="error">Conflitos de datas<br>'+warn.join('<br>')+'</p>':'')+'<div class="wrap"><div class="chart" style="width:'+W+'px;background:repeating-linear-gradient(90deg,#edf0f2 0 1px,transparent 1px '+unit*scale+'px);background-position:255px 0">'+html+'<svg>'+lines+'</svg></div></div>'}
 function filterMenu(){show('Filtros','<label>Responsável<select id="person"><option value="">Todos</option>'+[...new Set(L.map(x=>x.owner).filter(Boolean))].map(n=>'<option '+(n===owner?'selected':'')+'>'+E(n)+'</option>').join('')+'</select></label><label>Condição<select id="condition"><option value="">Todas</option><option value="late">Em atraso</option><option value="blocked">Aguardando outros projetos</option><option value="pending">Com pendências abertas</option></select></label><div class="row foot"><button id="clear">Limpar</button><button class="primary right" id="apply">Aplicar</button></div>');$('#condition').value=filter;$('#clear').onclick=()=>{owner=filter=$('#q').value='';save()};$('#apply').onclick=()=>{owner=$('#person').value;filter=$('#condition').value;save()}}
 function projects(){show('Obras',db.works.map((o,i)=>'<button style="margin-top:10px;width:100%" onclick="db.i='+i+';reset();save()">'+I('works')+E(o.name)+(o.demo?' (exemplo)':'')+'</button>').join('')+'<button class="primary foot" onclick="renameWork(true)">+ Nova obra</button>')}
-function renameWork(create=false){if(readOnly)return;show(create?'Nova obra':'Renomear obra','<form><label>Nome da obra<input required maxlength="100" value="'+(create?'':E(w.name))+'"></label><button class="primary foot">Salvar</button></form>');$('form').onsubmit=e=>{e.preventDefault();let name=$('form input').value.trim();if(!name)return fail('Informe um nome.');if(create){db.i=db.works.push({name,list:[task(0,'Orçamento da obra','GOO',0,14,21,[],[],7)]})-1;reset()}else w.name=name;save()}}
+function renameWork(create=false){if(readOnly)return;show(create?'Nova obra':'Renomear obra','<form><label>Nome da obra<input required maxlength="100" value="'+(create?'':E(w.name))+'"></label>'+(create?'<label class="row"><input type="checkbox" name="includeBudget" checked> Incluir o projeto Orçamento da obra</label>':'')+'<button class="primary foot">Salvar</button></form>');$('form').onsubmit=e=>{e.preventDefault();let name=$('form input').value.trim();if(!name)return fail('Informe um nome.');if(create){db.i=db.works.push({name,list:e.target.elements.includeBudget.checked?[task(0,'Orçamento da obra','GOO',0,14,21,[],[],7)]:[]})-1;reset()}else w.name=name;save()}}
 let snapshot,version=null,busy=false,generation=0,fetching=false,disconnected=false,hosted=false
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 function comparable(t){
@@ -657,11 +684,17 @@ function accountAction(i,button){
  const m=panel.members[i],action=button.dataset.op
  if(confirm(button.textContent+' o acesso de '+m.login+'?'))openAdmin({account:m.login,action,revision:m.revision})
 }
+const sectors=['GOO','GPE','GFO','GE','GME','GMA']
 function personForm(i){
  const profile=i===-1
  const m=profile?{login:panel.root,revision:0,...panel.profile,role:'admin'}:panel.members[i],email=true
- show(m?'Editar usuário':'Novo usuário','<form id="personEditor"><label>Nome (opcional)<input name="display" maxlength="100" value="'+E(m?.name||'')+'"></label><label>Setor<input name="sector" maxlength="120" placeholder="Ex.: Gerência de Orçamentos de Obras" value="'+E(m?.sector||'')+'"></label><label>'+(email?'E-mail de acesso':'E-mail cadastrado')+'<input name="account" required maxlength="254" '+(email?'type="email"':'inputmode="numeric" pattern="[0-9]{1,20}"')+' value="'+E(m?.login||'')+'" '+(m?'readonly':'')+'></label><label>Perfil<select name="role">'+Object.entries(roleNames).filter(([k])=>panel.primary||k!=='admin').map(([k,label])=>'<option value="'+k+'" '+(k===(m?.role||'editor')?'selected':'')+'>'+label+'</option>').join('')+'</select></label><p id="scope" class="meta"></p>'+(m&&!profile?'<p class="meta">Cadastro em '+when(m.created)+' · '+(m.active?'Ativo':'Suspenso')+'</p>':'')+'<div class="row foot">'+(m&&!profile?'<button type="button" class="late" data-op="remove" onclick="accountAction('+i+',this)">Remover</button>':'')+'<button type="button" class="right" onclick="renderPanel()">Cancelar</button><button class="primary">Salvar</button></div></form>')
+ show(m?'Editar usuário':'Novo usuário','<form id="personEditor"><label>Nome (opcional)<input name="display" maxlength="100" value="'+E(m?.name||'')+'"></label><label>Setor<input name="sector" maxlength="120" placeholder="Selecione uma sigla ou digite outro setor" value="'+E(m?.sector||'')+'"></label><div class="sectorChoices" role="group" aria-label="Sugestões de setor">'+sectors.map(key=>'<button type="button">'+key+'</button>').join('')+'</div><label>'+(email?'E-mail de acesso':'E-mail cadastrado')+'<input name="account" required maxlength="254" '+(email?'type="email"':'inputmode="numeric" pattern="[0-9]{1,20}"')+' value="'+E(m?.login||'')+'" '+(m?'readonly':'')+'></label><label>Perfil<select name="role">'+Object.entries(roleNames).filter(([k])=>panel.primary||k!=='admin').map(([k,label])=>'<option value="'+k+'" '+(k===(m?.role||'editor')?'selected':'')+'>'+label+'</option>').join('')+'</select></label><p id="scope" class="meta"></p>'+(m&&!profile?'<p class="meta">Cadastro em '+when(m.created)+' · '+(m.active?'Ativo':'Suspenso')+'</p>':'')+'<div class="row foot">'+(m&&!profile?'<button type="button" class="late" data-op="remove" onclick="accountAction('+i+',this)">Remover</button>':'')+'<button type="button" class="right" onclick="renderPanel()">Cancelar</button><button class="primary">Salvar</button></div></form>')
  const f=$('#personEditor'),r=f.elements.namedItem('role')
+ const sector=f.elements.namedItem('sector')
+ const picks=f.querySelectorAll('.sectorChoices button')
+ sector.oninput=()=>picks.forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===sector.value.trim().toUpperCase())))
+ picks.forEach(b=>b.onclick=()=>{sector.value=b.textContent;sector.oninput()})
+ sector.oninput()
  r.disabled=profile
  r.onchange=()=>$('#scope').textContent=({admin:'Edita todas as obras, exclui projetos, consulta o histórico e gerencia colaboradores e leitores. Só o proprietário gerencia administradores.',editor:'Pode consultar, criar, editar e exportar todas as obras. A exclusão de projetos é reservada à administração.',viewer:'Pode consultar todas as obras e pendências. A edição, a importação e o botão de backup ficam desativados.'})[r.value]
  r.onchange()

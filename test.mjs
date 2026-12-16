@@ -156,3 +156,37 @@ test('Setor, orçamento facultativo, permissões e histórico completo',async()=
  assert.equal((await call('root','works',{...work,list:[]})).status,200)
  db.close()
 })
+
+test('Orçamento pelo catálogo mantém vínculos, evita duplicidade e preserva o formulário',()=>{
+ const L=[],fields={preset:{value:''},type:{},title:{focus(){}},detail:{},owner:{value:'',dataset:{}}}
+ const rel={options:[{}],dataset:{},value:''}
+ const editor={elements:{namedItem:name=>fields[name]},querySelectorAll:()=>[rel]}
+ const ctx={L,E:String,$:key=>key==='#editor'?editor:{}}
+ const {projectFields,bindProject,selectedProject,sectors}=vm.runInNewContext(
+  js.slice(js.indexOf('const catalog='),js.indexOf('function edit('))+
+  js.slice(js.indexOf('const sectors='),js.indexOf('function personForm'))+
+  ';({projectFields,bindProject,selectedProject,sectors})',ctx)
+ assert.deepEqual([...sectors],['GOO','GPE','GFO','GE','GME','GMA'])
+ const x=task(1,'','',0,0,2,[],[],8)
+ assert.match(projectFields(x),/value="budget">Orçamento da obra/)
+ bindProject(x,()=>{})
+ const select=v=>{fields.preset.value=v;fields.preset.onchange()}
+ select('budget')
+ assert.equal(fields.owner.value,'GOO')
+ assert.equal(rel.value,'TI')
+ assert.equal(rel.options[0].disabled,true)
+ assert.equal(selectedProject(null,x).name,'Orçamento da obra')
+ fields.owner.value='Equipe';fields.owner.oninput()
+ rel.value='TT'
+ select('Projeto elétrico')
+ assert.equal(x.budget,false)
+ assert.equal(rel.value,'')
+ assert.equal(rel.options[0].disabled,false)
+ assert.equal(fields.owner.value,'Equipe')
+ select('budget')
+ assert.equal(rel.value,'TT')
+ assert.equal(fields.type.value,7)
+ L.push(x)
+ assert.match(projectFields({}),/value="budget" disabled/)
+ assert.doesNotMatch(projectFields({},true),/value="budget"/)
+})
