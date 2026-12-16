@@ -53,9 +53,10 @@ dialog:has(#admin){width:min(860px,96vw);max-height:90vh}
 #gate input[readonly]{background:#f2f6f6}#gate button:disabled{opacity:.65;cursor:default}#gate .row{gap:8px}#gate p{line-height:1.5}#pinForm input,#enable input{font-size:22px;letter-spacing:6px}#admin nav{flex-wrap:wrap}.instructions{font-size:14px;line-height:1.7;padding-left:22px}.instructions a{color:#006550}#provider,#enable{max-width:500px}
 .title{flex-wrap:wrap}.audit{border-top:1px solid #dee6e8}.audit .history{border:0;cursor:pointer}.audit article{padding:12px;background:#f4f8f8;cursor:auto;overflow-wrap:anywhere}.audit p{white-space:pre-wrap;margin:8px 0;line-height:1.45}.audit summary:hover{background:#f2f8f5}.audit del{color:#923931}.audit ins{color:#07624f;text-decoration:none}.audit small{display:block}.audit .diff{padding:0 4px 12px;overflow-wrap:anywhere}
 .sectorChoices{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0 14px}.sectorChoices button{padding:6px 11px;font-size:13px;border:1px solid #ccd9dc;border-radius:8px}.sectorChoices button[aria-pressed=true]{color:#fff;background:#057960;border-color:#057960}
+#activity{margin:24px 0;padding:14px;border:1px solid #dce6e6;border-radius:10px;background:white}#activity>summary{cursor:pointer;font-weight:bold}#activity>div{margin-top:12px}#admin .workline.grow{min-width:0;width:auto}.col article.drop-before{box-shadow:0 -3px #057960}.col article.drop-after{box-shadow:0 3px #057960}
 </style>
 <header><div class="row"><svg style="width:35px;height:36px" viewBox="0 0 36 36"><path fill="#057960" d="M1 10L18 1 35 10 18 19Z"/><path fill="#18aa88" d="M1 18l5-3 12 6 12-6 5 3-17 9z"/><path fill="#057960" d="M1 26l5-3 12 6 12-6 5 3-17 9z"/></svg><strong>Project Flow</strong></div><span class="divider"></span><button class="plain" id="works" disabled onclick="projects()"></button><button class="plain right" id="sync" onclick="refresh(true)">Conectando…</button><button hidden class="plain" id="members" onclick="section=0;openAdmin()">Administração</button><button disabled class="plain" id="backup" onclick="dataMenu()" title="Dados e backup"></button><span class="avatar" id="who"></span><a href="/" onclick="exitFlow(event)" id="exit" hidden>Sair</a></header>
-<main><div id="gate"><h2>Project Flow</h2><p id="problem">Carregando obras da equipe…</p><button onclick="refresh(true)">Atualizar</button><a id="signin" href="/" target="_top">Entrar na conta</a></div><button id="legacy" hidden onclick="dataMenu()">Obras locais encontradas · Revisar importação</button><div id="top"></div><div class="row bar" hidden><nav></nav><div class="search right"><input type="search" id="q" placeholder="Buscar projeto..." oninput="draw()"></div><button id="filters" onclick="filterMenu()"></button></div><div id="content"></div></main><dialog id="modal"></dialog><div id="toast" role="status"></div>
+<main><div id="gate"><h2>Project Flow</h2><p id="problem">Carregando obras da equipe…</p><button onclick="refresh(true)">Atualizar</button><a id="signin" href="/" target="_top">Entrar na conta</a></div><button id="legacy" hidden onclick="dataMenu()">Obras locais encontradas · Revisar importação</button><div id="top"></div><div class="row bar" hidden><nav></nav><div class="search right"><input type="search" id="q" placeholder="Buscar projeto..." oninput="draw()"></div><button id="filters" onclick="filterMenu()"></button></div><div id="content"></div><details id="activity" hidden><summary>Histórico de ações da equipe</summary><div></div></details></main><dialog id="modal"></dialog><div id="toast" role="status"></div>
 <script>
 const $=s=>document.querySelector(s),paths={
 works:'M2 21h20M4 21V4h10v17M14 9h6v12M7 8h3M7 12h3M7 16h3',down:'M6 9l6 6 6-6',save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',plus:'M5 12h14M12 5v14',board:'M3 4h18v16H3zM9 4v16M15 4v16',chart:'M3 3v18h18M7 6h6m-3 5h8m-4 5h7',issue:'M12 3a9 9 0 1 0 .01 0M12 8v5m0 3v.1',search:'M10 3a7 7 0 1 0 .01 0M15 15l6 6',filter:'M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z',date:'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18',more:'M5 12h.2m6.8 0h.2m6.8 0h.2',lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',circle:'M12 3a9 9 0 1 0 .01 0',doing:'M12 3a9 9 0 1 0 .01 0M12 3v9h9',eye:'M2 12Q12 -3 22 12Q12 27 2 12M12 9a3 3 0 1 0 .01 0',done:'M12 3a9 9 0 1 0 .01 0M8 12l3 3 5-6',bolt:'M14 2L4 14h7l-1 8 10-13h-7z',water:'M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2M9 15q0 3 3 3',cube:'M12 2L3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10',layers:'M12 3L2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5',calc:'M5 2h14v20H5zM8 6h8M9 11h1m4 0h1m-6 4h1m4 0h1m-6 4h1m4 0h1',plan:'M3 3h18v18H3zM3 13h7V3m0 10v3m5-6h6',wind:'M2 8h10a3 3 0 1 0-3-3M3 12h16a2 2 0 1 0-2-2M5 16h8a3 3 0 1 1-3 3',fire:'M12 2Q21 10 20 15a8 8 0 0 1-16 0q0-4 4-7l1 5Q14 10 12 2Z',close:'M6 6l12 12M18 6L6 18',edit:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4'}
@@ -173,16 +174,24 @@ function fail(msg){let el=$('#modal .error');el.textContent=msg;el.scrollIntoVie
 function reset(){focusId='';owner=filter=$('#q').value='';view=0}
 $('#works').innerHTML=I('works')+' Obras '+I('down');$('#backup').innerHTML=I('save')+'<span class="wide">Backup</span>';$('.search').insertAdjacentHTML('afterbegin',I('search'))
 function draw(){
-w=db.works[db.i];L=schedule(w.list)
+w=db.works[db.i]
+$('.bar').hidden=!w
+if(!w){
+ L=[]
+ $('#top').innerHTML='<h1>Obras</h1>'
+ $('#content').innerHTML='<p>Nenhuma obra cadastrada.</p>'+(readOnly?'':'<button class="primary" onclick="renameWork(true)">+ Nova obra</button>')
+ return
+}
+L=schedule(w.list)
 let n=L.filter(x=>x.s===3).length,p=Math.round(n*100/(L.length||1)),issues=L.flatMap(pending).length
 $('#top').innerHTML='<div class="row title"><h1>'+E(w.name)+'</h1><button class="plain" aria-label="Renomear obra" onclick="renameWork()">'+I('edit')+'</button><button class="primary right" onclick="edit()">'+I('plus')+' Novo projeto</button>'+(!L.some(t=>t.budget)?'<button onclick="edit(null,0,true)">+ Orçamento da obra</button>':'')+'</div><div class="row meta summary"><div class="progress"><div style="width:'+p+'%"></div></div><b style="color:#057960">'+p+'%</b> · '+n+' de '+L.length+' etapas concluídas '+(w.demo?'<span class="tag gray">Demonstração</span>':'')+'</div>'
 $('nav').innerHTML=['Kanban','Gantt','Pendências'].map((t,i)=>'<button class="'+(i===view?'on':'')+'" onclick="view='+i+';draw()">'+I(['board','chart','issue'][i])+t+(i===2?'<span class="count">'+issues+'</span>':'')+'</button>').join('')
 $('#filters').innerHTML=I('filter')+'Filtros'+(owner||filter?' •':'')
 let A=L.filter(x=>(!owner||x.owner===owner)&&(!filter||(filter==='late'?late(x):filter==='blocked'?blocked(x).length:pending(x).length))&&[x.name,x.owner,...x.items.map(i=>i.t)].join(' ').toLowerCase().includes($('#q').value.toLowerCase().trim()))
-$('#content').innerHTML=!A.length?'<p>Nenhum projeto encontrado.</p>':view===1?gantt(A):view===2?issuesView(A):'<div class="board">'+states.map((s,j)=>{let B=A.filter(x=>x.s===j).sort((a,b)=>a.budget-b.budget||a.b.localeCompare(b.b));return '<section class="col" ondragover="event.preventDefault();this.classList.add(\'drop\')" ondragleave="if(!this.contains(event.relatedTarget))this.classList.remove(\'drop\')" ondrop="event.preventDefault();move('+j+')"><div class="row head">'+I(icons[j],colors[j])+s+'<span class="count">'+B.length+'</span><button class="right plain" aria-label="Adicionar em '+s+'" onclick="edit(null,'+j+')">'+I('plus')+'</button></div>'+B.map(card).join('')+'</section>'}).join('')+'</div>'
+$('#content').innerHTML=!A.length?'<p>Nenhum projeto encontrado.</p>':view===1?gantt(A):view===2?issuesView(A):'<div class="board">'+states.map((s,j)=>{let B=A.filter(x=>x.s===j);return '<section class="col" ondragover="dragOver(event)" ondragleave="if(!this.contains(event.relatedTarget))clearDrop()" ondrop="dropCard(event,'+j+')"><div class="row head">'+I(icons[j],colors[j])+s+'<span class="count">'+B.length+'</span><button class="right plain" aria-label="Adicionar em '+s+'" onclick="edit(null,'+j+')">'+I('plus')+'</button></div>'+B.map(card).join('')+'</section>'}).join('')+'</div>'
 }
 function card(x){let c=tones[x.type],n=pending(x).length,b=blocked(x).length,initial=x.owner.split(/ +/).slice(0,2).map(a=>a[0]).join('').toUpperCase()
-return '<article tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" draggable="'+(!readOnly)+'"  ondragstart="drag='+x.id+'" ondragend="drag=null;draw()" onclick="edit('+x.id+')"><div class="row"><span class="icon" style="background:'+c+'16;color:'+c+'">'+I(types[x.type])+'</span><span class="code">PF-'+String(x.id+1).padStart(3,'0')+'</span><span class="right muted">'+I('more')+'</span></div><h3>'+E(x.name)+'</h3><div class="meta row '+(late(x)?'late':'')+'">'+I('date')+fmt(x.a)+' – '+fmt(x.b)+(x.reason?'<span class="tag gray" title="'+E(x.reason)+'">Ajustado · '+x.reason.slice(0,2)+'</span>':'')+(n?'<span class="tag">'+I('issue')+n+(n>1?' pendências':' pendência')+'</span>':'')+waits(x)+'</div><div class="person"><span class="avatar" style="color:'+c+';background:'+c+'19">'+E(initial||'?')+'</span>'+E(x.owner||'Sem responsável')+'</div></article>'}
+return '<article data-project="'+x.id+'" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" draggable="'+(!readOnly)+'"  ondragstart="drag='+x.id+'" ondragend="drag=null;clearDrop()" onclick="edit('+x.id+')"><div class="row"><span class="icon" style="background:'+c+'16;color:'+c+'">'+I(types[x.type])+'</span><span class="code">PF-'+String(x.id+1).padStart(3,'0')+'</span><span class="right muted">'+I('more')+'</span></div><h3>'+E(x.name)+'</h3><div class="meta row '+(late(x)?'late':'')+'">'+I('date')+fmt(x.a)+' – '+fmt(x.b)+(x.reason?'<span class="tag gray" title="'+E(x.reason)+'">Ajustado · '+x.reason.slice(0,2)+'</span>':'')+(n?'<span class="tag">'+I('issue')+n+(n>1?' pendências':' pendência')+'</span>':'')+waits(x)+'</div><div class="person"><span class="avatar" style="color:'+c+';background:'+c+'19">'+E(initial||'?')+'</span>'+E(x.owner||'Sem responsável')+'</div></article>'}
 function validate(x){
 if(x.budget&&x.s&&!L.some(t=>!t.budget))return 'Cadastre pelo menos um projeto antes de iniciar o orçamento.'
 if(!x.name.trim())return 'Informe o nome do projeto.'
@@ -195,7 +204,62 @@ if(!x.budget){
  if(next)return kind(next,x)+' · “'+next.name+'” depende desta etapa. '+(kind(next,x)[1]==='I'?'Retorne essa etapa para A iniciar.':'Reabra essa etapa antes de alterar o predecessor.')
 }
 }
-function move(s){if(readOnly)return;let x=get(drag);if(!x)return draw();let msg=validate({...x,s});if(msg){toast(msg);draw()}else{try{Object.assign(x,forecast({...x,s},x).copy);save()}catch(e){toast(e.message);draw()}}}
+function clearDrop(){
+ for(const el of document.querySelectorAll('.col.drop,.drop-before,.drop-after'))el.classList.remove('drop','drop-before','drop-after')
+}
+function dropPosition(event){
+ const card=event.target.closest('article[data-project]')
+ if(!card)return {card:null,after:true}
+ const bounds=card.getBoundingClientRect()
+ return {card,after:event.clientY>bounds.top+bounds.height/2}
+}
+function dragOver(event){
+ if(readOnly||drag==null)return
+ event.preventDefault()
+ clearDrop()
+ event.currentTarget.classList.add('drop')
+ const {card,after}=dropPosition(event)
+ if(card&&Number(card.dataset.project)!==drag)card.classList.add(after?'drop-after':'drop-before')
+}
+function positionProject(list,project,column,anchor,after){
+ if(anchor===project.id)return list
+ const result=list.filter(t=>t.id!==project.id)
+ let index=anchor==null?result.findLastIndex(t=>t.s===column)+1:result.findIndex(t=>t.id===anchor)+(after?1:0)
+ if(anchor==null&&index===0)index=result.length
+ result.splice(index,0,project)
+ return result
+}
+function columnOrderChanged(before,after){
+ const previous=new Map(before.map(t=>[t.id,t.s]))
+ const current=new Map(after.map(t=>[t.id,t.s]))
+ return states.some((_,column)=>{
+  const inBoth=t=>t.s===column&&previous.get(t.id)===column&&current.get(t.id)===column
+  return !same(before.filter(inBoth).map(t=>t.id),after.filter(inBoth).map(t=>t.id))
+ })
+}
+function dropCard(event,column){
+ if(readOnly||drag==null)return
+ event.preventDefault()
+ const {card,after}=dropPosition(event)
+ const project=get(drag)
+ const anchor=card?Number(card.dataset.project):null
+ drag=null
+ clearDrop()
+ if(!project||anchor===project.id)return
+ try{
+  if(project.s!==column){
+   const moved={...project,s:column}
+   const message=validate(moved)
+   if(message)return toast(message)
+   Object.assign(project,forecast(moved,project).copy)
+  }
+  // Keep unrelated projects in place when dropping on the current slot.
+  const reordered=positionProject(L,project,column,anchor,after)
+  if(!columnOrderChanged(L,reordered)&&snapshot.works[snapshot.i]?.list.find(t=>t.id===project.id)?.s===column)return
+  w.list=reordered
+  save()
+ }catch(err){toast(err.message);draw()}
+}
 const options=(arr,v)=>arr.map((t,i)=>'<option value="'+i+'" '+(i===v?'selected':'')+'>'+E(t)+'</option>').join('')
 const disciplines=['Arquitetura','Estrutura','Elétrica','Hidrossanitário','Climatização','Incêndio','Compatibilização','Orçamento','Outra','Levantamentos','Infraestrutura','Telecomunicações','Mecânica','Projetos especiais']
 types.push('works','layers','bolt','wind','plan')
@@ -476,6 +540,7 @@ function showGate(message){
  if(!snapshot&&$('#emailForm'))return
  snapshot=null;db={i:0,works:[]};w=L=null;$('#modal').close()
  $('#top').innerHTML='';$('#content').innerHTML='';$('.bar').hidden=true
+ $('#activity').hidden=true;$('#activity').open=false;$('#activity>div').replaceChildren()
  $('#gate').hidden=false;$('#legacy').hidden=true;$('#who').textContent='';$('#who').title='';$('#problem').textContent=message;$('#works').disabled=$('#backup').disabled=true;$('#members').hidden=true
  statusText('Sem acesso',true)
 }
@@ -486,24 +551,18 @@ async function refresh(force=false){
  try{
   let info=await api('works'+(version===null||force?'':'?v='+encodeURIComponent(version)))
   if(token!==generation||!idle())return
-  if(info.works?.length===0&&info.role!=="viewer"){
-   schedule(demo.list)
-   await api('works',{...demo,id:'demo',revision:0}).catch(e=>{if(e.status!==409)throw e})
-   info=await api('works')
-  }
-  if(token!==generation||!idle())return
-
   const wasReader=readOnly
+  if(isAdmin!==!!info.admin)$('#activity>div').replaceChildren()
   isAdmin=!!info.admin
   readOnly=info.role==='viewer'
   document.body.classList.toggle('reader',readOnly)
   if(wasReader!==readOnly&&w)draw()
-  if(readOnly&&info.works?.length===0){showGate('Nenhuma obra cadastrada. Atualize após o primeiro cadastro.');version=null;return}
   $('#members').hidden=!info.admin
+  $('#activity').hidden=false
   $('#who').textContent=info.user.split(/ +/).slice(0,2).map(n=>n[0]).join('').toUpperCase()
   $('#who').title=info.user
   $('#exit').hidden=false
-  $('#gate').hidden=true;$('.bar').hidden=false;$('#works').disabled=$('#backup').disabled=false
+  $('#gate').hidden=true;$('#works').disabled=$('#backup').disabled=false
   if(info.works){
    const current=w?.id||localValue('flowSelection')
    adopt(info.works,current)
@@ -527,6 +586,8 @@ async function writeWork(o,base){
    if(e.status!==409||!base)throw e
    if(base.list.some(t=>!o.list.some(y=>y.id===t.id)))throw Error('A obra mudou. Atualize e confirme a exclusão novamente.')
    const latest=(await api('works')).works.find(x=>x.id===base.id)
+   if(!latest)throw Error('A obra foi excluída. Você pode baixar sua edição como rascunho.')
+   if(columnOrderChanged(base.list,o.list))throw Error('A obra mudou. Atualize o Kanban e refaça a ordenação.')
    next=merge(base,o,latest)
   }
  }
@@ -543,15 +604,15 @@ async function save(){
  if(!o)return
  const base=snapshot.works.find(x=>x.id===o.id)
  if(base&&same(base,o)){generation++;adopt(db.works,o.id);return}
- if(readOnly){adopt(structuredClone(snapshot.works),snapshot.works[snapshot.i].id);return}
+ if(readOnly){adopt(structuredClone(snapshot.works),snapshot.works[snapshot.i]?.id);return}
  if(!base){o.id=crypto.randomUUID();o.revision=0}
  lock(true);statusText('Salvando…')
  try{
   db.works[db.i]=await writeWork(o,base)
-  version=null;adopt(db.works,o.id)
+  version=null;adopt(db.works,o.id);refreshActivity()
  }catch(e){
   const draft=structuredClone(o)
-  adopt(structuredClone(snapshot.works),snapshot.works[snapshot.i].id)
+  adopt(structuredClone(snapshot.works),snapshot.works[snapshot.i]?.id)
   version=null
   show('Alteração não confirmada','<p>'+E(e.message)+'</p><p>Confira a versão da equipe antes de tentar novamente. Você pode baixar uma cópia da obra com a sua edição.</p><button id="draft">Baixar minha cópia</button><button class="primary foot" id="latest">Consultar versão da equipe</button>')
   $('#draft').onclick=()=>download({works:[draft],i:0},'ProjectFlow-rascunho')
@@ -569,12 +630,16 @@ async function openAdmin(change=null){
  if(!change){show('Administração','<p>Carregando equipe e obras…</p>')}
  modal.inert=true
  try{
-  panel=await api('team',change)
+  if(change?.action==='deleteWork'){
+   await api('works',change)
+   panel=await api('team')
+  }else panel=await api('team',change)
   if(!modal.open)return
   const updated=await api('works')
   if(!modal.open)return
   if(!updated.admin)throw Error('Permissão administrativa necessária.')
-  if(updated.works.length){adopt(updated.works,w?.id);version=updated.version}
+  adopt(updated.works,w?.id);version=updated.version
+  if(change)refreshActivity()
   renderPanel()
   if(change)$('#feedback').textContent='Alteração salva.'
  }catch(err){
@@ -610,7 +675,7 @@ function renderPanel(){
   const paint=()=>{$('#roster').innerHTML=db.works.map((o,i)=>{
    if(!o.name.toLowerCase().includes($('#lookup').value.toLowerCase().trim()))return ''
    const done=o.list.filter(t=>t.s===3).length
-   return '<button class="workline" onclick="db.i='+i+';reset();save()"><span class="grow"><b>'+E(o.name)+(o.demo?' · Exemplo':'')+'</b><small>'+done+' de '+o.list.length+' etapas concluídas · '+o.list.flatMap(pending).length+' pendências · '+o.list.filter(late).length+' em atraso</small><small>Última edição por '+E(o.author)+' em '+when(o.updated)+'</small></span><b>'+Math.round(100*done/(o.list.length||1))+'%</b></button>'
+   return '<div class="row"><button class="workline grow" onclick="db.i='+i+';reset();save()"><span class="grow"><b>'+E(o.name)+(o.demo?' · Exemplo':'')+'</b><small>'+done+' de '+o.list.length+' etapas concluídas · '+o.list.flatMap(pending).length+' pendências · '+o.list.filter(late).length+' em atraso</small><small>Última edição por '+E(o.author)+' em '+when(o.updated)+'</small></span><b>'+Math.round(100*done/(o.list.length||1))+'%</b></button><button class="late" onclick="deleteWork('+i+')">Excluir obra</button></div>'
   }).join('')||'<p>Nenhuma obra encontrada.</p>'}
   $('#lookup').oninput=paint;paint()
  }else{
@@ -619,14 +684,36 @@ function renderPanel(){
  }
  $('#modal').scrollTop=0
 }
-function historyView(area,findBox){
- area.innerHTML='<p class="meta">Horário de Recife. Abra um registro para comparar os valores. A pesquisa considera os registros carregados.</p>'+findBox+'<div id="roster"></div><button id="older">Carregar registros anteriores</button>'
- const box=$('#lookup'),rows=$('#roster'),more=$('#older'),page=panel
+function deleteWork(index){
+ const work=db.works[index]
+ if(!isAdmin||!work)return
+ if(confirm('Excluir a obra “'+work.name+'” com todos os projetos e pendências? A exclusão ficará no histórico.')){
+  openAdmin({action:'deleteWork',id:work.id,revision:work.revision})
+ }
+}
+async function refreshActivity(force=false){
+ const section=$('#activity'),area=section.querySelector('div')
+ if(section.hidden||!section.open||(!force&&area.querySelector('details[open],input:focus')))return
+ if(area.dataset.loading)return
+ area.dataset.loading='1'
+ try{
+  const page=await api('works?activity=1')
+  if(section.hidden||!section.open)return
+  if(!force&&area.dataset.latest===String(page.events[0]?.id??0)&&area.firstElementChild)return
+  area.dataset.latest=String(page.events[0]?.id??0)
+  historyView(area,'<input type="search" placeholder="Pesquisar ações" aria-label="Pesquisar ações">',page,'works?activity=1&')
+ }catch(err){
+  if(!area.firstChild)area.textContent=err.message
+ }finally{delete area.dataset.loading}
+}
+function historyView(area,findBox,page=panel,endpoint='team?'){
+ area.innerHTML='<p class="meta">Horário de Recife. A pesquisa considera os registros carregados.</p>'+findBox+'<div data-rows></div><button data-older>Carregar registros anteriores</button>'
+ const box=area.querySelector('input'),rows=area.querySelector('[data-rows]'),more=area.querySelector('[data-older]')
  function paint(){
   const term=box.value.trim().toLowerCase()
   rows.innerHTML=page.events.filter(e=>[e.actor,e.target,e.action,when(e.created)].join(' ').toLowerCase().includes(term)).map(e=>{
    const title='<div><b>'+E(e.action)+'</b><small>'+E(e.target)+'</small></div><div>'+E(e.actor)+'<small>'+when(e.created)+'</small></div>'
-   return e.detailed?'<details class="audit"><summary class="history">'+title+'</summary><div class="diff" data-event="'+e.id+'"></div></details>':'<div class="history">'+title+'<small>Registro anterior, sem detalhes.</small></div>'
+   return e.detailed?'<details class="audit"><summary class="history">'+title+'</summary><div class="diff" data-event="'+e.id+'"></div></details>':'<div class="history">'+title+(e.detailed===0?'<small>Registro anterior, sem detalhes.</small>':'')+'</div>'
   }).join('')||'<p>Nenhum registro encontrado.</p>'
   for(const item of rows.querySelectorAll('details'))item.ontoggle=async()=>{
    const el=item.querySelector('.diff')
@@ -644,7 +731,7 @@ function historyView(area,findBox){
  more.onclick=async()=>{
   more.disabled=true
   try{
-   const data=await api('team?before='+page.events.at(-1).id)
+   const data=await api(endpoint+'before='+page.events.at(-1).id)
    page.events.push(...data.events);page.more=data.more;paint()
   }catch(err){more.textContent='Falha ao carregar. Tentar novamente'}
   finally{more.disabled=false}
@@ -719,7 +806,7 @@ async function importWorks(obj,legacy=false){
   if(legacy)try{localStorage.setItem('flowImported','1')}catch{}
   toast(count+' obra(s) adicionada(s).')
  }catch(e){toast('Importação interrompida após '+count+' obra(s). '+e.message)}
- finally{version=null;reset();adopt(db.works,db.works.at(-1).id);lock(false);refresh(true)}
+ finally{version=null;reset();adopt(db.works,db.works.at(-1)?.id);lock(false);refresh(true)}
 }
 function dataMenu(){if(readOnly)return;
  show('Backup e migração','<p>Os dados ficam na base da equipe. Importe arquivos como novas obras, sem substituir os registros atuais.</p><button id="export">Exportar obras da equipe</button>'+(localValue('flowV1')?'<button id="migrate" class="foot">Importar obras deste navegador</button>':'')+'<label>Adicionar obras de um backup JSON<input type="file" accept=".json" id="import"></label>')
@@ -730,7 +817,11 @@ function dataMenu(){if(readOnly)return;
 
 $('#modal').addEventListener('close',()=>{if(!busy&&snapshot)refresh()})
 refresh(true)
-setInterval(()=>{if(snapshot)refresh()},4000)
+$('#activity').ontoggle=()=>{if($('#activity').open)refreshActivity(true)}
+setInterval(()=>{
+ if(snapshot)refresh()
+ if(snapshot&&!document.hidden)refreshActivity()
+},4000)
 document.addEventListener('visibilitychange',()=>refresh())
 window.addEventListener('online',()=>refresh(true))
 </script></html>
