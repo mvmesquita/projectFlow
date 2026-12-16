@@ -66,6 +66,7 @@ dialog:has(#admin){width:min(860px,96vw);max-height:90vh}
 .stage-progress{margin:12px 0 0}.stage-progress strong{font-size:14px;letter-spacing:normal;color:#192531}.stage-progress progress{display:block;width:100%;height:8px;margin-top:6px;border:0;border-radius:9px;overflow:hidden;background:#19253121;accent-color:var(--card-accent)}.stage-progress progress::-webkit-progress-bar{background:#19253121}.stage-progress progress::-webkit-progress-value{background:var(--card-accent);border-radius:9px}.stage-progress progress::-moz-progress-bar{background:var(--card-accent);border-radius:9px}
 .gantt-project-name{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.gantt-progress{margin-inline-start:auto;flex:none;border-radius:5px;background:#eaf3f0;color:#234940;padding:3px 5px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
 .dependency-dates{margin:9px 0}.dependency-dates ul{margin:4px 0 0;padding-inline-start:19px}.dependency-dates li{margin:6px 0}.dependency-dates small{display:block;font-size:12px}
+.date-suggestion{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0;padding:8px 10px;border-radius:7px;background:#eaf6f1}
 </style>
 <header><div class="row"><svg style="width:35px;height:36px" viewBox="0 0 36 36"><path fill="#057960" d="M1 10L18 1 35 10 18 19Z"/><path fill="#18aa88" d="M1 18l5-3 12 6 12-6 5 3-17 9z"/><path fill="#057960" d="M1 26l5-3 12 6 12-6 5 3-17 9z"/></svg><strong>Project Flow</strong></div><span class="divider"></span><button class="plain" id="works" disabled onclick="projects()"></button><button class="plain right" id="sync" onclick="refresh(true)">Conectando…</button><button hidden class="plain" id="members" onclick="section=0;openAdmin()">Administração</button><button disabled class="plain" id="backup" onclick="dataMenu()" title="Dados e backup"></button><span class="avatar" id="who"></span><a href="/" onclick="exitFlow(event)" id="exit" hidden>Sair</a></header>
 <main><div id="gate"><h2>Project Flow</h2><p id="problem">Carregando obras da equipe…</p><button onclick="refresh(true)">Atualizar</button><a id="signin" href="/" target="_top">Entrar na conta</a></div><button id="legacy" hidden onclick="dataMenu()">Obras locais encontradas · Revisar importação</button><div id="top"></div><div class="row bar" hidden><nav></nav><div class="search right"><input type="search" id="q" placeholder="Buscar projeto..." oninput="draw()"></div><button id="filters" onclick="filterMenu()"></button></div><div id="content"></div><details id="activity" hidden><summary>Histórico de ações da equipe</summary><div></div></details></main><dialog id="modal"></dialog><div id="toast" role="status"></div>
@@ -97,6 +98,19 @@ const br=d=>d.split('-').reverse().join('/')
 function dependencyLimit(predecessor,relation){
  if(relation==='TI')return offset(predecessor.b,1)
  return relation[0]==='T'?predecessor.b:predecessor.a
+}
+function suggestRealizedInterval(project,predecessors,start,end){
+ const span=validDay(start)&&validDay(end)&&end>=start?period(start,end)-1:0
+ let suggestedStart=start||end
+ for(const predecessor of predecessors){
+  const relation=kind(project,predecessor)
+  const limit=dependencyLimit(predecessor,relation)
+  if(!limit)return null
+  const earliest=relation[1]==='I'?limit:offset(limit,-span)||'0001-01-01'
+  if(earliest>suggestedStart)suggestedStart=earliest
+ }
+ const suggestedEnd=offset(suggestedStart,span)
+ return suggestedEnd?{start:suggestedStart,end:suggestedEnd}:null
 }
 function realizedDateError(project,predecessors){
  if(project.s!==3)return ''
@@ -211,13 +225,36 @@ function bindDates(x,old,allowed){
   const [start,end]=effectiveDates()
   return {s:historical()?3:+f.get('state'),a:start,b:end,planA:start,planB:end,deps:x.budget?[]:allowed.filter(y=>f.get('rel'+y.id)).map(y=>y.id),links:Object.fromEntries(allowed.filter(y=>f.get('rel'+y.id)).map(y=>[y.id,f.get('rel'+y.id)]))}
  }
+ function renderSuggestion(project,predecessors){
+  if(!realizedFields()||!predecessors.length)return ''
+  const suggestion=suggestRealizedInterval(project,predecessors,a.value,b.value)
+  if(!suggestion||suggestion.end>now){
+   return '<p class="late">Os vínculos e a duração informada não permitem sugerir um intervalo até hoje.</p>'
+  }
+  if(suggestion.start===a.value&&suggestion.end===b.value)return ''
+  return '<div class="date-suggestion"><b>Datas sugeridas · '+br(suggestion.start)+' a '+br(suggestion.end)+'</b>'+
+   (readOnly?'':'<button type="button" data-apply-dates>Usar datas sugeridas</button>')+'</div>'
+ }
+ form.addEventListener('click',event=>{
+  if(!event.target.matches('[data-apply-dates]')||readOnly)return
+  const draft={...x,...read()}
+  const suggestion=suggestRealizedInterval(draft,deps(draft),a.value,b.value)
+  if(!suggestion||suggestion.end>now)return
+  a.value=suggestion.start
+  b.value=suggestion.end
+  preview()
+  a.focus()
+ })
  function preview(){
   const [start,end]=effectiveDates()
   const valid=validDay(start)&&validDay(end)&&end>=start
   if(realizedFields())n.value=valid?period(start,end):''
   const draft={...x,...read()}
   const limits=dependencyDates(draft,deps(draft))
-  if(!valid){out.innerHTML='<p>Confira o início e o término.</p>'+limits;return}
+  if(!valid){
+   out.innerHTML='<p>Confira o início e o término.</p>'+limits+renderSuggestion(draft,deps(draft))
+   return
+  }
   try{
    const {copy,list}=forecast(draft,old,historical())
    const changed=list.filter(t=>t!==copy&&(get(t.id).a!==t.a||get(t.id).b!==t.b))
@@ -226,7 +263,7 @@ function bindDates(x,old,allowed){
    const hasConflict=predecessors.some(t=>conflict(copy,t))
    const dateError=realizedDateError(copy,predecessors)
    const heading=realizedFields()?'Datas realizadas':predecessors.length&&!hasConflict?'Previsão compatível':'Previsão'
-   out.innerHTML='<b>'+heading+' · '+br(copy.a)+' a '+br(copy.b)+'</b> ('+period(copy.a,copy.b)+' dias)'+(copy.reason?'<br>Definida por '+E(copy.reason):'')+dependencyDates(copy,predecessors)+
+   out.innerHTML='<b>'+heading+' · '+br(copy.a)+' a '+br(copy.b)+'</b> ('+period(copy.a,copy.b)+' dias)'+(copy.reason?'<br>Definida por '+E(copy.reason):'')+dependencyDates(copy,predecessors)+renderSuggestion(copy,predecessors)+
    (dateError?'<p class="late">'+E(dateError)+'</p>':'')+
    (changed.length?'<details><summary>Outras etapas afetadas ('+changed.length+')</summary>'+changed.map(t=>E(t.name)+' · '+br(t.a)+' a '+br(t.b)).join('<br>')+'</details>':'')+
    (conflicts.length?'<div class="late">Datas preservadas em conflito · '+conflicts.map(t=>E(t.name)).join(', ')+'</div>':'')

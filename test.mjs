@@ -355,3 +355,22 @@ test('Datas realizadas precisam cumprir os vínculos sem serem deslocadas automa
   assert.equal(result.compatible[i],'')
  }
 })
+
+test('Sugestão de datas realizadas usa todos os predecessores e conserva a duração',()=>{
+ const result=vm.runInNewContext(js.slice(0,js.indexOf("$('#works').innerHTML"))+`
+ const parent={id:10,a:'2026-10-01',b:'2026-10-05'}
+ const other={id:11,a:'2026-10-05',b:'2026-10-09'}
+ const project={s:3,links:{10:'TI',11:'TT'}}
+ const predecessors=[parent,other]
+ ;[
+  suggestRealizedInterval(project,predecessors,'',''),
+  suggestRealizedInterval(project,predecessors,'2026-10-01','2026-10-03'),
+  suggestRealizedInterval(project,predecessors,'2026-10-11','2026-10-13')
+ ]
+ `,{})
+ assert.deepEqual(JSON.parse(JSON.stringify(result)),[
+  {start:'2026-10-09',end:'2026-10-09'},
+  {start:'2026-10-07',end:'2026-10-09'},
+  {start:'2026-10-11',end:'2026-10-13'}
+ ])
+})
