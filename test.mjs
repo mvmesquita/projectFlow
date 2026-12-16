@@ -122,14 +122,13 @@ test('Setor, orçamento facultativo, permissões e histórico completo',async()=
  schedule(work.list)
  assert.equal((await call('user','works',work)).status,200)
  work.revision++
- assert.equal((await call('user','works',{...work,list:[]})).status,403)
  assert.equal((await call('user','works',{...work,list:[{...work.list[0],budget:false}]})).status,403)
- assert.equal((await call('manager','works',{...work,list:[]})).status,200)
+ assert.equal((await call('user','works',{...work,list:[]})).status,200)
  assert.equal((await call('manager','works',{...work,list:[]})).status,409)
  const log=await (await admin()).json()
  assert.equal(log.events.length,5)
  const event=log.events[0]
- assert.equal(event.actor,'manager@example.org')
+ assert.equal(event.actor,'user@example.org')
  const path='team?event='+event.id
  assert.equal((await call('user',path)).status,403)
  const {detail}=await (await call('root',path)).json()
@@ -142,7 +141,6 @@ test('Setor, orçamento facultativo, permissões e histórico completo',async()=
  schedule(work.list)
  assert.equal((await call('user','works',work)).status,200)
  work.revision++
- assert.equal((await call('user','works',{...work,list:[]})).status,403)
  for(let i=0;i<100;i++){
   work.list[0].notes='Nota '+i
   assert.equal((await call('user','works',work)).status,200)
@@ -153,7 +151,7 @@ test('Setor, orçamento facultativo, permissões e histórico completo',async()=
  const older=await (await call('root','team?before='+latest.events.at(-1).id)).json()
  assert.equal(older.events.length,6)
  assert.equal(older.events[1].id,event.id)
- assert.equal((await call('root','works',{...work,list:[]})).status,200)
+ assert.equal((await call('user','works',{...work,list:[]})).status,200)
  db.close()
 })
 

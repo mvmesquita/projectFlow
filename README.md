@@ -46,8 +46,8 @@ A conta indicada em `FLOW_ADMIN` é a proprietária. Só ela pode cadastrar, alt
 
 | Perfil | Permissões |
 | --- | --- |
-| Administrador | Gerencia colaboradores e leitores, visualiza os indicadores e o histórico, edita obras e pode excluir projetos, inclusive o orçamento. |
-| Colaborador | Consulta, cria, altera, importa e exporta obras. Não pode excluir projetos. |
+| Administrador | Gerencia colaboradores e leitores, visualiza os indicadores e o histórico, edita e exclui obras e projetos. |
+| Colaborador | Consulta, cria, altera, importa e exporta obras e pode excluir projetos, inclusive o orçamento. |
 | Consulta | Visualiza todas as obras e pendências. O servidor bloqueia gravações. |
 
 **Suspender** interrompe o acesso à API até a reativação. **Remover** exclui apenas o cadastro de acesso. As obras permanecem na base. O campo Setor sugere GOO, GPE, GFO, GE, GME e GMA e também aceita texto livre. É opcional, pesquisável e pode ser preenchido nos cadastros existentes. O proprietário pode usar Editar perfil.
