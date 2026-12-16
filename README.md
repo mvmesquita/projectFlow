@@ -4,7 +4,7 @@ Gestão de obras e projetos de engenharia em equipe. Inclui Kanban, Gantt, catá
 
 ## Publicar na Cloudflare com banco D1
 
-1. Em **Workers & Pages**, crie um Worker importando o repositório do GitHub. Autorize apenas o repositório escolhido. Use a branch `main`, nome `project-flow`, raiz do repositório, sem comando de build e comando de implantação `npx wrangler@4.92.0 deploy`. Desative builds de outras branches.
+1. Em **Workers & Pages**, crie um Worker importando o repositório do GitHub. Autorize apenas o repositório escolhido. Use a branch `main`, nome `sinfra`, raiz do repositório, sem comando de build e comando de implantação `npx wrangler@4.92.0 deploy`. Desative builds de outras branches.
 2. O Wrangler provisiona o banco `project-flow-db` com vínculo `DB`. Confira o vínculo em **Bindings**. O Worker cria as tabelas na primeira chamada à API com a configuração completa.
 3. Em **Settings > Variables and Secrets**, adicione três valores do tipo **Secret** no ambiente de execução. Use `FLOW_ADMIN` para o e-mail do proprietário, `MAIL_FROM` para o remetente verificado na Brevo e `BREVO_API_KEY` para uma chave válida da Brevo. Salve e implante. Nunca inclua esses valores no código, nos logs ou em mensagens.
 4. Abra o endereço HTTPS exibido no painel. Solicite o código do proprietário, verifique o login e cadastre a equipe. Teste os perfis antes de inserir dados reais. A tela inicial é pública e as APIs de dados exigem sessão. Não há login intermediário do ChatGPT.
