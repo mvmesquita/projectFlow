@@ -250,3 +250,26 @@ test('Cor do cartão, responsável opcional e sugestões a partir de contas ativ
   assert.equal((await request('colab','works',merged)).status,422)
  }finally{db.close()}
 })
+
+test('Registro de projeto já concluído conserva as datas realizadas e encerra suas etapas',async()=>{
+ const source=js.slice(0,js.indexOf("$('#works').innerHTML"))
+ const {completed,ordinary}=vm.runInNewContext(source+`
+  const project=task(10,'Projeto executado','',3,-20,-15,[11],['Conferência'],1)
+  const predecessor=task(11,'Predecessor','',3,-20,-18,[],[],1)
+  L=schedule([predecessor])
+  ;({completed:forecast(project,undefined,true),ordinary:forecast(project,undefined)})
+ `,{})
+ assert.equal(completed.copy.s,3)
+ assert.equal(completed.copy.a,completed.copy.planA)
+ assert.equal(completed.copy.b,completed.copy.planB)
+ assert.ok(completed.copy.a<ordinary.copy.a)
+ assert.equal(completed.copy.items[0].ok,true)
+ assert.equal(ordinary.copy.items[0].ok,false)
+ const db=open(':memory:')
+ try{
+  const body={id:'demo',name:'Obra em andamento',revision:0,list:completed.list}
+  const request=new Request('https://example.org/api/works',{method:'POST',
+   headers:{'x-flow':'1','content-type':'application/json'},body:JSON.stringify(body)})
+  assert.equal((await team(request,db,{login:'root@example.org'},'root@example.org')).status,200)
+ }finally{db.close()}
+})
