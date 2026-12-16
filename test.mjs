@@ -374,3 +374,25 @@ test('Sugestão de datas realizadas usa todos os predecessores e conserva a dura
   {start:'2026-10-11',end:'2026-10-13'}
  ])
 })
+
+test('Selecionar TI preenche início e término e mantém a duração',()=>{
+ const fields=Object.fromEntries(['start','end','duration','state'].map(name=>[name,{value:''}]))
+ const events={}
+ const ui={editor:{elements:{namedItem:name=>fields[name]},addEventListener:(name,handler)=>{events[name]=handler}},forecast:{},startLabel:{},endLabel:{}}
+ const relations={rel10:'',rel11:'TT'}
+ const editor=vm.runInNewContext(js.slice(0,js.indexOf("$('#works').innerHTML"))+`
+  const predecessor=task(10,'Arquitetura','',3,-17,-12,[],[],0)
+  const other=task(11,'Outro predecessor','',3,-14,-10,[],[],1)
+  const project=task(12,'Estrutura','',0,4,8,[],[],1)
+  L=schedule([predecessor,other])
+  ;({form:bindDates(project,undefined,L),predecessor,other})
+ `,{document:{querySelector:key=>ui[key.slice(1)]},
+  FormData:class{get(name){return relations[name]||null}}})
+ relations.rel10='TI'
+ events.input({target:{name:'rel10',value:'TI',matches:()=>true}})
+ const result=editor.form.read()
+ assert.equal(result.a,editor.predecessor.b)
+ assert.ok(result.b>=editor.other.b)
+ assert.equal(Number(fields.duration.value),5)
+ assert.equal((Date.parse(result.b)-Date.parse(result.a))/86400000,4)
+})

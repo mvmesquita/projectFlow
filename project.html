@@ -98,9 +98,8 @@ const br=d=>d.split('-').reverse().join('/')
 function dependencyLimit(predecessor,relation){
  return relation[0]==='T'?predecessor.b:predecessor.a
 }
-function suggestRealizedInterval(project,predecessors,start,end){
- const span=validDay(start)&&validDay(end)&&end>=start?period(start,end)-1:0
- let suggestedStart=start||end
+function compatibleInterval(project,predecessors,preferredStart,span){
+ let suggestedStart=preferredStart
  for(const predecessor of predecessors){
   const relation=kind(project,predecessor)
   const limit=dependencyLimit(predecessor,relation)
@@ -110,6 +109,10 @@ function suggestRealizedInterval(project,predecessors,start,end){
  }
  const suggestedEnd=offset(suggestedStart,span)
  return suggestedEnd?{start:suggestedStart,end:suggestedEnd}:null
+}
+function suggestRealizedInterval(project,predecessors,start,end){
+ const span=validDay(start)&&validDay(end)&&end>=start?period(start,end)-1:0
+ return compatibleInterval(project,predecessors,start||end,span)
 }
 function realizedDateError(project,predecessors){
  if(project.s!==3)return ''
@@ -269,6 +272,17 @@ function bindDates(x,old,allowed){
   }catch(e){out.innerHTML='<p class="late">'+E(e.message)+'</p>'+limits}
  }
  form.addEventListener('input',e=>{
+  if(e.target.matches('select[name^=rel]')&&e.target.value==='TI'){
+   const draft={...x,...read()}
+   const duration=Number(n.value)
+   const span=Number.isSafeInteger(duration)&&duration>0?duration-1:0
+   const suggestion=compatibleInterval(draft,deps(draft),'',span)
+   if(suggestion&&(!realizedFields()||suggestion.end<=now)){
+    a.value=suggestion.start
+    b.value=suggestion.end
+    n.value=span+1
+   }
+  }
   if(e.target.name==='state')syncDateFields()
   if(!realizedFields()){
    if(e.target===b&&a.value&&b.value)n.value=period(a.value,b.value)
