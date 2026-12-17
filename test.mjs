@@ -629,24 +629,61 @@ test('Participantes da demanda são persistidos, auditados e preservados no arqu
  db.close()
 })
 
-test('Minhas demandas filtra pela conta e mantém ativas e arquivadas acessíveis',()=>{
+test('Minhas demandas abre em cartões e cada cartão entra no Kanban',async()=>{
  const works=[
-  {name:'Ativa minha',participants:['minha']},
-  {name:'Arquivo meu',participants:['minha'],archivedAt:1},
-  {name:'Outra conta',participants:['outra']},
-  {name:'Demanda antiga'}
+  {id:'active',name:'Ativa minha',participants:['minha'],list:[]},
+  {id:'archive',name:'Arquivo meu',participants:['minha'],archivedAt:1,list:[{name:'Projeto concluído',s:3,items:[]}]},
+  {id:'other',name:'Outra conta',participants:['outra'],list:[]},
+  {id:'old',name:'Demanda antiga',list:[]}
  ]
- const {projects}=vm.runInNewContext(
-  js.slice(js.indexOf('function participates'),js.indexOf('async function changeArchive'))+';({projects})',
-  {db:{works},currentLogin:'minha',readOnly:true,show:(title,html)=>{screen={title,html}},I:()=>'',E:s=>s}
+ const nodes=new Map()
+ function $(selector){
+  if(!nodes.has(selector))nodes.set(selector,{
+   innerHTML:'',value:'',open:false,hidden:false,
+   classList:{toggle(){}},setAttribute(){},removeAttribute(){},close(){},focus(){}
+  })
+  return nodes.get(selector)
+ }
+ const {refresh,selectWork,openMyWorks,setGantt,openId}=vm.runInNewContext(
+  'let db={i:-1,works:[]},w,L,view=0,owner="",filter="",version=null,snapshot,fetching=false,generation=0,'+
+  'isAdmin=false,readOnly=false,currentLogin="",disconnected=false,focusId;'+
+  js.slice(js.indexOf('function reset(){'),js.indexOf("$('#works').innerHTML"))+
+  js.slice(js.indexOf('function draw(){'),js.indexOf('const cardColors='))+
+  js.slice(js.indexOf('function selectWork'),js.indexOf('async function changeArchive'))+
+  js.slice(js.indexOf('function adopt'),js.indexOf('function localValue'))+
+  js.slice(js.indexOf('async function refresh(force'),js.indexOf('async function writeWork'))+
+  ';({refresh,selectWork,openMyWorks,setGantt:()=>{view=1},openId:()=>w?.id})',
+  {$,structuredClone,I:()=>'',E:s=>s,states:['A iniciar','Em elaboração','Em revisão','Concluído'],
+   icons:[],colors:[],restoreAutomaticDates:()=>{},schedule:list=>list,
+   pending:()=>[],card:project=>project.name,statusText:()=>{},idle:()=>true,
+   localValue:key=>key==='flowSelection'?'other':null,document:{body:{classList:{toggle(){}}}},
+   gantt:()=> 'Outro modo',
+   api:async()=>({login:'minha',user:'Conta pessoal',role:'viewer',works,version:'test'})}
  )
- let screen
- projects(true)
- assert.equal(screen.title,'Minhas demandas')
- assert.match(screen.html,/Ativas.*selectWork\(0\).*Ativa minha.*Arquivadas.*selectWork\(1\).*Arquivo meu/)
- assert.doesNotMatch(screen.html,/Outra conta|Demanda antiga|Nova demanda/)
- projects()
- assert.match(screen.html,/Outra conta.*Demanda antiga/)
+ await refresh(true)
+ assert.match($('#top').innerHTML,/Minhas demandas/)
+ assert.match($('#content').innerHTML,/Ativas.*demand-card.*selectWork\(0\).*Ativa minha.*Arquivadas.*demand-card.*selectWork\(1\).*Arquivo meu/)
+ assert.doesNotMatch($('#content').innerHTML,/Outra conta|Demanda antiga/)
+ assert.doesNotMatch($('#top').innerHTML,/Nova demanda/)
+ assert.equal($('.bar').hidden,true)
+ assert.equal(openId(),undefined)
+ setGantt()
+ selectWork(1)
+ assert.equal(openId(),'archive')
+ assert.match($('nav').innerHTML,/class="on" onclick="view=0;draw\(\)">Kanban/)
+ assert.match($('#content').innerHTML,/class="board".*Projeto concluído/)
+ selectWork(0)
+ assert.match($('#content').innerHTML,/class="board"/)
+ selectWork(1)
+ await refresh(true)
+ assert.equal(openId(),'archive')
+ openMyWorks()
+ await refresh(true)
+ assert.equal(openId(),undefined)
+ assert.match($('#top').innerHTML,/Minhas demandas/)
+})
+
+test('Edições simultâneas preservam as alterações dos participantes de cada usuário',()=>{
  const base={name:'Demanda',list:[],participants:['a','b']}
  const merged=merge(base,{...base,participants:['b','c']},{...base,participants:['a','b','d']})
  assert.deepEqual([...merged.participants],['b','c','d'])
