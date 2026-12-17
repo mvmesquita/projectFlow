@@ -1,6 +1,6 @@
 # Project Flow
 
-Gestão de obras e projetos de engenharia em equipe. Inclui Kanban, Gantt, catálogo de disciplinas, etapas, vínculos TI, II, TT e IT e reprogramação do orçamento.
+Gestão de demandas, projetos e atividades em equipe. O catálogo reúne opções de engenharia, administração, planejamento, vistorias, manutenção, custos, contratações e TI. Inclui Kanban, Gantt, catálogo de disciplinas, etapas, vínculos TI, II, TT e IT e reprogramação do orçamento.
 
 ## Publicar na Cloudflare com banco D1
 
@@ -8,7 +8,7 @@ Gestão de obras e projetos de engenharia em equipe. Inclui Kanban, Gantt, catá
 2. O Wrangler provisiona o banco `project-flow-db` com vínculo `DB`. Confira o vínculo em **Bindings**. O Worker cria as tabelas na primeira chamada à API com a configuração completa.
 3. Em **Settings > Variables and Secrets**, adicione três valores do tipo **Secret** no ambiente de execução. Use `FLOW_ADMIN` para o e-mail do proprietário, `MAIL_FROM` para o remetente verificado na Brevo e `BREVO_API_KEY` para uma chave válida da Brevo. Salve e implante. Nunca inclua esses valores no código, nos logs ou em mensagens.
 4. Abra o endereço HTTPS exibido no painel. Solicite o código do proprietário, verifique o login e cadastre a equipe. Teste os perfis antes de inserir dados reais. A tela inicial é pública e as APIs de dados exigem sessão. Não há login intermediário do ChatGPT.
-5. O banco começa vazio. Para transferir obras, combine uma pausa nas edições, exporte o backup de origem e importe uma única vez no destino. Confira contagens, etapas e cronogramas. Contas, histórico de auditoria e sessões não são transferidos pelo JSON. Mantenha a origem até concluir a conferência.
+5. O banco começa vazio. Para transferir demandas, combine uma pausa nas edições, exporte o backup de origem e importe uma única vez no destino. Confira contagens, etapas e cronogramas. Contas, histórico de auditoria e sessões não são transferidos pelo JSON. Mantenha a origem até concluir a conferência.
 
 Use conta protegida com autenticação em dois fatores. Monitore as cotas de requisições e D1, especialmente com várias abas abertas. Mantenha backups separados e protegidos. Antes do uso institucional, valide o ambiente com a equipe de TI responsável.
 
@@ -31,7 +31,7 @@ HOST=127.0.0.1
 PORT=3000
 ```
 
-4. Execute `node --env-file=.env server.mjs` ou `npm start` com as variáveis já definidas. Informe o e-mail do proprietário e valide o código recebido. O servidor cria as tabelas e o primeiro acesso autorizado carrega uma obra fictícia.
+4. Execute `node --env-file=.env server.mjs` ou `npm start` com as variáveis já definidas. Informe o e-mail do proprietário e valide o código recebido. O servidor cria as tabelas e o primeiro acesso autorizado carrega uma demanda fictícia.
 5. Abra **Administração**, escolha **Usuários** e clique em **Novo usuário**. Informe o e-mail de acesso e o perfil. O cadastro não envia convites. A pessoa acessa a mesma URL e entra com a conta cadastrada.
 
 ## Acesso por e-mail
@@ -46,21 +46,21 @@ A conta indicada em `FLOW_ADMIN` é a proprietária. Só ela pode cadastrar, alt
 
 | Perfil | Permissões |
 | --- | --- |
-| Administrador | Gerencia colaboradores e leitores, visualiza os indicadores e o histórico, edita e exclui obras e projetos. |
-| Colaborador | Consulta, cria, altera, importa e exporta obras e pode excluir projetos, inclusive o orçamento. |
-| Consulta | Visualiza todas as obras e etapas. O servidor bloqueia gravações. |
+| Administrador | Gerencia colaboradores e leitores, visualiza os indicadores e o histórico, edita e exclui demandas e projetos. |
+| Colaborador | Consulta, cria, altera, importa e exporta demandas e pode excluir projetos, inclusive o orçamento. |
+| Consulta | Visualiza todas as demandas e etapas. O servidor bloqueia gravações. |
 
-**Suspender** interrompe o acesso à API até a reativação. **Remover** exclui apenas o cadastro de acesso. As obras permanecem na base. O campo Setor sugere GOO, GPE, GFO, GE, GME e GMA e também aceita texto livre. É opcional, pesquisável e pode ser preenchido nos cadastros existentes. O proprietário pode usar Editar perfil.
+**Suspender** interrompe o acesso à API até a reativação. **Remover** exclui apenas o cadastro de acesso. As demandas permanecem na base. O campo Setor sugere GOO, GPE, GFO, GE, GME e GMA e também aceita texto livre. É opcional, pesquisável e pode ser preenchido nos cadastros existentes. O proprietário pode usar Editar perfil.
 
-A aba **Obras** consolida atrasos e etapas, excluindo demonstrações dos totais. A aba **Histórico** mostra gravações de obras e mudanças de cadastro de todos os usuários em lotes de 100. Abra um registro novo para ver as diferenças. Eventos anteriores à atualização mantêm o resumo original. Alterações descartadas, tentativas recusadas e consultas não são gravações. O histórico pode conter dados excluídos da tela, inclusive nomes e etapas, e fica restrito à administração. Monitore o espaço do D1.
+A aba **Demandas** consolida atrasos e etapas, excluindo demonstrações dos totais. A aba **Histórico** mostra gravações de demandas e mudanças de cadastro de todos os usuários em lotes de 100. Abra um registro novo para ver as diferenças. Eventos anteriores à atualização mantêm o resumo original. Alterações descartadas, tentativas recusadas e consultas não são gravações. O histórico pode conter dados excluídos da tela, inclusive nomes e etapas, e fica restrito à administração. Monitore o espaço do D1.
 
-Para excluir, abra o projeto e confirme em **Excluir projeto**. As etapas do projeto e os vínculos correspondentes saem do cronograma. Os demais projetos são preservados e suas datas recalculadas. Uma obra pode ficar vazia. Para incluir o orçamento, use **Novo projeto → Orçamento da obra**. Cada obra admite um único orçamento, vinculado aos demais projetos. Em obras em andamento, use **Novo projeto → Projeto já concluído** para salvar as etapas informadas como concluídas. Cada data realizada em branco assume a data de hoje.
+Para excluir, abra o projeto e confirme em **Excluir projeto/atividade**. As etapas do projeto e os vínculos correspondentes saem do cronograma. Os demais projetos são preservados e suas datas recalculadas. Uma demanda pode ficar vazia. Para incluir o orçamento, use **Novo item → Orçamento da obra**. Cada demanda admite um único orçamento, vinculado aos demais projetos. Em demandas em andamento, use **Novo item → Projeto/atividade já concluído(a)** para salvar as etapas informadas como concluídas. Cada data realizada em branco assume a data de hoje.
 
 ## Operação da equipe
 
-O navegador consulta o servidor a cada quatro segundos enquanto a aba está visível e não há uma edição aberta. Ao salvar, o servidor confere a revisão da obra. Inclusões simultâneas recebem identificadores distintos. Alterações incompatíveis geram um aviso e a opção de baixar a edição local para revisão. Em caso de falha de rede, verifique o estado no servidor antes de repetir uma inclusão.
+O navegador consulta o servidor a cada quatro segundos enquanto a aba está visível e não há uma edição aberta. Ao salvar, o servidor confere a revisão da demanda. Inclusões simultâneas recebem identificadores distintos. Alterações incompatíveis geram um aviso e a opção de baixar a edição local para revisão. Em caso de falha de rede, verifique o estado no servidor antes de repetir uma inclusão.
 
-O menu **Backup** exporta obras em JSON. A importação cria cópias compartilhadas. As contas de acesso ficam fora do JSON. Para migrar de outra instalação, exporte na origem e importe uma vez no destino. Cada instalação usa seu próprio banco. Os backups contêm dados da equipe e precisam ficar fora do repositório público.
+O menu **Backup** exporta demandas em JSON. A importação cria cópias compartilhadas. As contas de acesso ficam fora do JSON. Para migrar de outra instalação, exporte na origem e importe uma vez no destino. Cada instalação usa seu próprio banco. Os backups contêm dados da equipe e precisam ficar fora do repositório público.
 
 ## Hospedagem
 

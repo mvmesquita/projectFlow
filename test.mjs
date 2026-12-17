@@ -211,7 +211,7 @@ test('Reordenação de cartões, exclusão da última obra e histórico comparti
  assert.equal((await call('root','works',deletion)).status,200)
  assert.deepEqual((await (await call('editor','works')).json()).works,[])
  const {events}=await (await call('editor','works?activity=1')).json()
- assert.match(events[0].action,/Exclusão da obra/)
+ assert.match(events[0].action,/Exclusão da demanda/)
  assert.match(events[1].action,/Reordenação/)
  assert.equal(events[0].detailed,undefined)
  assert.equal((await call('editor','team?event='+events[0].id)).status,403)
@@ -504,7 +504,33 @@ test('Obra só pode ser arquivada com todos os projetos concluídos e pode ser r
   assert.equal(restored.archivedAt,null)
   assert.equal(restored.name,'Obra')
   const {events}=await (await call('root','team')).json()
-  assert.deepEqual(events.slice(0,2).map(event=>event.action),['Reabertura de obra','Arquivamento de obra'])
+  assert.deepEqual(events.slice(0,2).map(event=>event.action),['Reabertura de demanda','Arquivamento de demanda'])
   assert.ok(events.slice(0,2).every(event=>event.actor==='editor@example.org'))
+ }finally{db.close()}
+})
+
+test('Catálogo ampliado apresenta atividades e aceita as sete novas categorias no servidor',async()=>{
+ const source=js.slice(js.indexOf('const disciplines='),js.indexOf('function edit('))
+ const {standards,html}=vm.runInNewContext(source+`
+ ;({standards:[...standards],html:projectFields({name:''},false)})
+ `,{types:[],tones:[],L:[],E:String})
+ assert.equal(standards.filter(([,type])=>type>=14).length,42)
+ assert.match(html,/Outro projeto ou atividade/)
+ assert.match(html,/Orçamento da obra/)
+ const examples=new Map(standards)
+ assert.equal(examples.get('Elaboração de despacho'),15)
+ assert.equal(examples.get('Gestão de contrato'),19)
+ assert.equal(examples.get('Homologação de sistema'),20)
+ const db=open(':memory:')
+ try{
+  const work={id:'demo',name:'Demanda de teste',revision:0,list:[14,15,16,17,18,19,20].map((type,id)=>
+   task(id,standards.find(([,candidate])=>type===candidate)[0],'',0,0,1,[],[],type))}
+  schedule(work.list)
+  const makeRequest=()=>new Request('https://example.org/api/works',{
+   method:'POST',headers:{'x-flow':'1','content-type':'application/json'},body:JSON.stringify(work)
+  })
+  assert.equal((await team(makeRequest(),db,{login:'root@example.org'},'root@example.org')).status,200)
+  const record=db.prepare("SELECT data FROM works WHERE id='demo'").first()
+  assert.deepEqual(JSON.parse(record.data).list.map(project=>project.type),[14,15,16,17,18,19,20])
  }finally{db.close()}
 })
