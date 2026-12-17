@@ -491,9 +491,8 @@ test('Obra só pode ser arquivada com todos os projetos concluídos e pode ser r
   assert.equal((await post(archive(2))).status,422)
   project.s=3
   assert.equal((await post({...work,revision:2})).status,200)
-  assert.equal((await call('reader','works',archive(3))).status,403)
   assert.equal((await post(archive(2))).status,409)
-  const r=await post(archive(3))
+  const r=await call('reader','works',archive(3))
   assert.equal(r.status,200)
   assert.ok((await r.json()).archivedAt)
   const {works:[archived]}=await (await call('reader','works')).json()
@@ -506,7 +505,7 @@ test('Obra só pode ser arquivada com todos os projetos concluídos e pode ser r
   assert.equal(restored.name,'Obra')
   const {events}=await (await call('root','team')).json()
   assert.deepEqual(events.slice(0,2).map(event=>event.action),['Reabertura de demanda','Arquivamento de demanda'])
-  assert.ok(events.slice(0,2).every(event=>event.actor==='editor@example.org'))
+  assert.deepEqual(events.slice(0,2).map(event=>event.actor),['editor@example.org','reader@example.org'])
  }finally{db.close()}
 })
 
@@ -631,22 +630,23 @@ test('Participantes da demanda são persistidos, auditados e preservados no arqu
 
 test('Minhas demandas abre em cartões e cada cartão entra no Kanban',async()=>{
  const works=[
-  {id:'active',name:'Ativa minha',participants:['minha'],list:[]},
-  {id:'archive',name:'Arquivo meu',participants:['minha'],archivedAt:1,list:[{name:'Projeto concluído',s:3,items:[]}]},
+  {id:'active',name:'Ativa minha',color:'#9333ea',participants:['minha'],list:[]},
+  {id:'archive',name:'Arquivo meu',participants:['minha'],archivedAt:1,list:[{id:42,name:'Projeto concluído',owner:'Mesmo nome',ownerLogin:'minha',s:3,items:[],comments:[{id:'a',author:'equipe',text:'Revisar planilha',created:1}]}]},
   {id:'other',name:'Outra conta',participants:['outra'],list:[]},
   {id:'old',name:'Demanda antiga',list:[]}
  ]
+ let role='viewer'
  const nodes=new Map()
  function $(selector){
   if(!nodes.has(selector))nodes.set(selector,{
    innerHTML:'',value:'',open:false,hidden:false,
-   classList:{toggle(){}},setAttribute(){},removeAttribute(){},close(){},focus(){}
+   classList:{toggle(){}},setAttribute(){},removeAttribute(){},close(){},focus(){},replaceChildren(){}
   })
   return nodes.get(selector)
  }
  const {refresh,selectWork,openMyWorks,setGantt,openId}=vm.runInNewContext(
   'let db={i:-1,works:[]},w,L,view=0,owner="",filter="",version=null,snapshot,fetching=false,generation=0,'+
-  'isAdmin=false,readOnly=false,currentLogin="",disconnected=false,focusId;'+
+  'isAdmin=false,readOnly=false,currentLogin="",disconnected=false,focusId,homePage="mine",responsibleAliases=[],readMessages=new Set();'+
   js.slice(js.indexOf('function reset(){'),js.indexOf("$('#works').innerHTML"))+
   js.slice(js.indexOf('function draw(){'),js.indexOf('const cardColors='))+
   js.slice(js.indexOf('function selectWork'),js.indexOf('async function changeArchive'))+
@@ -657,8 +657,8 @@ test('Minhas demandas abre em cartões e cada cartão entra no Kanban',async()=>
    icons:[],colors:[],restoreAutomaticDates:()=>{},schedule:list=>list,
    pending:()=>[],card:project=>project.name,statusText:()=>{},idle:()=>true,
    localValue:key=>key==='flowSelection'?'other':null,document:{body:{classList:{toggle(){}}}},
-   gantt:()=> 'Outro modo',
-   api:async()=>({login:'minha',user:'Conta pessoal',role:'viewer',works,version:'test'})}
+   when:()=> 'Agora', gantt:()=> 'Outro modo', same:(a,b)=>JSON.stringify(a)===JSON.stringify(b), cardColor:value=>value,
+   api:async()=>({login:'minha',user:'Conta pessoal',role,admin:role==='admin',works,version:'test'})}
  )
  await refresh(true)
  assert.match($('#top').innerHTML,/Minhas demandas/)
@@ -681,10 +681,60 @@ test('Minhas demandas abre em cartões e cada cartão entra no Kanban',async()=>
  await refresh(true)
  assert.equal(openId(),undefined)
  assert.match($('#top').innerHTML,/Minhas demandas/)
+ assert.equal($('#unread').textContent,'1')
+ openMyWorks('messages')
+ assert.match($('#content').innerHTML,/Revisar planilha.*openMessageCard\(1,42\)/)
+ assert.match($('#content').innerHTML,/Marcar como lida/)
+ role='admin'
+ await refresh(true)
+ openMyWorks('team')
+ assert.match($('#top').innerHTML,/Demandas da equipe/)
+ assert.match($('#content').innerHTML,/--demand-color:#9333ea/)
+ assert.match($('#content').innerHTML,/Outra conta/)
+ assert.match($('#content').innerHTML,/Prontas para arquivar.*Arquivadas/)
+ assert.match($('#content').innerHTML,/deleteWork\(0\)/)
 })
 
 test('Edições simultâneas preservam as alterações dos participantes de cada usuário',()=>{
  const base={name:'Demanda',list:[],participants:['a','b']}
  const merged=merge(base,{...base,participants:['b','c']},{...base,participants:['a','b','d']})
  assert.deepEqual([...merged.participants],['b','c','d'])
+})
+
+test('Cor da demanda é preservada e cada responsável controla suas leituras',async()=>{
+ const db=open(':memory:')
+ const root='root@example.org', editor='equipe@example.org', reader='responsavel@example.org', other='homonimo@example.org'
+ const call=async (login,path,body)=>{
+  const request=new Request('https://example.org/api/'+path,body?{
+   method:'POST',headers:{'x-flow':'1','content-type':'application/json'},body:JSON.stringify(body)
+  }:{})
+  const result=await team(request,db,{login},root)
+  return {status:result.status,...await result.json()}
+ }
+ try{
+  for(const [account,name,role] of [[editor,'Equipe','editor'],[reader,'Mesmo nome','viewer'],[other,'Mesmo nome','editor']]){
+   assert.equal((await call(root,'team',{action:'add',account,name,role})).status,200)
+  }
+  const [project]=schedule([task(8,'Projeto','Mesmo nome',3,-5,-2,[],[],8)])
+  const work={id:'demo',revision:0,name:'Demanda',list:[{...project,ownerLogin:reader}],color:'#7e22ce'}
+  assert.equal((await call(editor,'works',{...work,list:[{...project,ownerLogin:'desconhecido@example.org'}]})).status,422)
+  assert.equal((await call(editor,'works',{...work,color:'inválida'})).status,422)
+  assert.equal((await call(editor,'works',work)).status,200)
+  assert.equal((await call(editor,'works',{id:work.id,revision:1,action:'deleteWork'})).status,403)
+  const {comment}=await call(editor,'works?comment=1',{id:work.id,revision:1,projectId:8,text:'Confira o projeto.'})
+  const input={id:work.id,projectId:8,commentId:comment.id}
+  const inbox=await call(reader,'works')
+  assert.deepEqual(inbox.responsibleAliases,[reader])
+  assert.deepEqual(inbox.readMessages,[])
+  assert.equal((await call(other,'works?readMessage=1',input)).status,404)
+  assert.equal((await call(reader,'works?readMessage=1',input)).status,200)
+  assert.deepEqual((await call(reader,'works?v='+encodeURIComponent(inbox.version))).readMessages,[comment.id])
+  assert.deepEqual((await call(other,'works')).readMessages,[])
+  assert.equal((await call(reader,'works',{id:work.id,revision:2,action:'archiveWork'})).status,200)
+  const [saved]=(await call(reader,'works')).works
+  assert.equal(saved.color,work.color)
+  assert.equal(saved.list[0].ownerLogin,reader)
+  assert.equal(saved.list[0].comments[0].text,'Confira o projeto.')
+  assert.equal((await call(root,'works',{id:work.id,revision:3,action:'deleteWork'})).status,200)
+ }finally{db.close()}
 })

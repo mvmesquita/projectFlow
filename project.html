@@ -31,7 +31,7 @@ summary{cursor:pointer;font-weight:600}
 header{gap:12px}#sync:not(.late),#exit,#signin{color:#057960;font-size:14px}#sync:before{content:"";border-radius:50%;background:currentColor;width:8px;height:8px}#legacy{margin-top:16px;background:#fff4dc;color:#754506}#gate{margin:50px auto;max-width:460px;background:white;padding:30px;border:1px solid #dde3e7;border-radius:12px}#gate button{margin-bottom:12px}#modal p{overflow-wrap:anywhere}
 @media(max-width:850px){header{height:auto;padding-block:10px;flex-wrap:wrap;gap:5px}header button{padding:5px;font-size:13px}}
 #members{color:#046751;font-weight:600;background:#eaf6f1;padding:9px 12px}
-.reader #backup,.reader .title button,.reader .head button,.reader #editor button,.reader #newitem,.reader #modal button[onclick*="renameWork"]{display:none}
+.reader #backup,.reader .title button:not(.archive-action),.reader .head button,.reader #editor button,.reader #newitem,.reader #modal button[onclick*="renameWork"]{display:none}
 .archived .title button:not(.archive-action),.archived .head button{display:none}
 .reader .summary:after{content:'Somente consulta';color:#057960;font-weight:bold}
 dialog:has(#admin){width:min(860px,96vw);max-height:90vh}
@@ -75,13 +75,28 @@ dialog:has(#admin){width:min(860px,96vw);max-height:90vh}
 .demand-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
 .demand-card{display:flex;flex-direction:column;align-items:stretch;gap:10px;min-width:0;padding:16px;text-align:left;background:#fff;border:1px solid #dce6e6;border-top:3px solid #078166;border-radius:12px;box-shadow:0 2px 5px #193f3010}
 .demand-card:hover,.demand-card:focus-visible{background:#f0f8f4;border-color:#078166}
-.demand-card.archived-card{border-top-color:#758390}
 .demand-card-name{font-size:16px;font-weight:700;overflow-wrap:anywhere}
 .demand-card-count{color:#536271;font-size:13px;margin-top:auto}
 .demand-card-progress{display:flex;align-items:center;gap:8px;color:#07634e;font-size:13px;font-variant-numeric:tabular-nums}
 .demand-card-progress .progress{flex:1;min-width:0}.demand-card-progress .progress>span{display:block;height:100%;background:#079372}
+.demand-card-shell{min-width:0;background:#fff;border:1px solid #dce6e6;border-top:4px solid var(--demand-color);border-radius:12px;overflow:hidden;box-shadow:0 2px 5px #193f3010}
+.demand-card-shell .demand-card{width:100%;border:0;border-radius:0;box-shadow:none}
+.demand-card-shell .demand-card-progress .progress>span{background:var(--demand-color)}
+.demand-actions{padding:0 10px 10px;gap:5px;flex-wrap:wrap}
+.demand-actions button,.message-list button{font-size:13px}
+.team-demands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.team-demands section{min-width:0;padding:12px;border-radius:12px;background:#eff3f4}
+.team-demands h2{margin-top:2px}
+.team-demands .demand-card-shell+.demand-card-shell{margin-top:10px}
+#inbox[aria-current="page"],#works[aria-current="page"]{background:#eaf6f1;color:#075e4c}
+#unread{background:#a32642;color:white;padding:2px 7px;border-radius:20px;font-size:12px}
+.message-list{display:grid;gap:10px;margin-top:16px}
+.message-list article{min-width:0;margin:0;border-left:4px solid transparent}
+.message-list article.unread{border-left-color:#a32642;background:#fff9fa}
+.message-context{overflow-wrap:anywhere}.tag.new-messages{background:#fff0f3;color:#8f1735}
+@media(max-width:730px){.team-demands{grid-template-columns:1fr}}
 </style>
-<header><div class="row"><svg style="width:35px;height:36px" viewBox="0 0 36 36"><path fill="#057960" d="M1 10L18 1 35 10 18 19Z"/><path fill="#18aa88" d="M1 18l5-3 12 6 12-6 5 3-17 9z"/><path fill="#057960" d="M1 26l5-3 12 6 12-6 5 3-17 9z"/></svg><strong>Project Flow</strong></div><span class="divider"></span><button class="plain" id="works" disabled onclick="projects()"></button><button class="plain" id="myWorks" disabled onclick="openMyWorks()">Minhas demandas</button><button class="plain right" id="sync" onclick="refresh(true)">Conectando…</button><button hidden class="plain" id="members" onclick="section=0;openAdmin()">Administração</button><button disabled class="plain" id="backup" onclick="dataMenu()" title="Dados e backup"></button><span class="avatar" id="who"></span><a href="/" onclick="exitFlow(event)" id="exit" hidden>Sair</a></header>
+<header><div class="row"><svg style="width:35px;height:36px" viewBox="0 0 36 36"><path fill="#057960" d="M1 10L18 1 35 10 18 19Z"/><path fill="#18aa88" d="M1 18l5-3 12 6 12-6 5 3-17 9z"/><path fill="#057960" d="M1 26l5-3 12 6 12-6 5 3-17 9z"/></svg><strong>Project Flow</strong></div><span class="divider"></span><button class="plain" id="works" disabled onclick="projects()"></button><button class="plain" id="myWorks" disabled onclick="openMyWorks()">Minhas demandas</button><button class="plain" id="inbox" disabled onclick="openMyWorks('messages')">Mensagens <span id="unread" role="status" hidden></span></button><button class="plain right" id="sync" onclick="refresh(true)">Conectando…</button><button hidden class="plain" id="members" onclick="section=0;openAdmin()">Administração</button><button disabled class="plain" id="backup" onclick="dataMenu()" title="Dados e backup"></button><span class="avatar" id="who"></span><a href="/" onclick="exitFlow(event)" id="exit" hidden>Sair</a></header>
 <main><div id="gate"><h2>Project Flow</h2><p id="problem">Carregando demandas da equipe…</p><button onclick="refresh(true)">Atualizar</button><a id="signin" href="/" target="_top">Entrar na conta</a></div><button id="legacy" hidden onclick="dataMenu()">Demandas locais encontradas · Revisar importação</button><div id="top"></div><div class="row bar" hidden><nav></nav><div class="search right"><input type="search" id="q" placeholder="Buscar projeto/atividade..." oninput="draw()"></div><button id="filters" onclick="filterMenu()"></button></div><div id="content"></div><details id="activity" hidden><summary>Histórico de ações da equipe</summary><div></div></details></main><dialog id="modal"></dialog><div id="toast" role="status"></div>
 <script>
 const $=s=>document.querySelector(s),paths={
@@ -91,6 +106,7 @@ const states=['A iniciar','Em elaboração','Em revisão','Concluído'],colors=[
 function task(id,name,owner,s,a,b,deps=[],items=[],type=id){return {id,name,owner,s,a:date(a),b:date(b),deps,items:items.map(t=>({t,ok:false})),type,budget:type===7,notes:''}}
 let demo={name:'Reforma do Centro de Tecnologia',demo:true,list:[task(0,'Projeto arquitetônico','Ana Lima',3,-38,-24),task(8,'Levantamento cadastral','Lucas Alves',3,-50,-39),task(1,'Projeto estrutural','Bruno Costa',2,-23,2,[0],['Validar cargas dos equipamentos']),task(2,'Projeto elétrico','Carla Rocha',1,-12,5,[0],['Confirmar potência dos aparelhos','Revisar quadro de cargas']),task(3,'Projeto hidrossanitário','Diego Silva',1,-10,7,[0]),task(4,'Climatização','Paulo Melo',1,-8,9,[0],['Definir pontos de drenagem']),task(5,'Prevenção contra incêndio','Julia Santos',2,-15,3,[0]),task(6,'Compatibilização','Ana Lima',0,10,15,[1,2,3,4,5]),task(7,'Orçamento da obra','GOO',0,16,26)]}
 demo.list[0].deps=[8]
+let homePage='mine',responsibleAliases=[],readMessages=new Set()
 let db={i:-1,works:[]},w,L,view=0,owner='',filter='',drag,timer
 const get=id=>L.find(x=>x.id===id),deps=x=>x.budget?L.filter(y=>!y.budget):x.deps.map(get),pending=x=>x.items.filter(i=>!i.ok),blocked=x=>deps(x).filter(y=>!ready(x,y)),late=x=>x.s!==3&&x.b<now
 const relations={TI:'Término para início',II:'Início para início',TT:'Término para término',IT:'Início para término'}
@@ -401,16 +417,21 @@ function draw(){
 w=db.works[db.i]
 $('main').classList.toggle('archived',!!w?.archivedAt)
 $('.bar').hidden=!w
-if(w)$('#myWorks').removeAttribute('aria-current')
-else $('#myWorks').setAttribute('aria-current','page')
+for(const [button,page] of [['#myWorks','mine'],['#works','team'],['#inbox','messages']]){
+ if(!w&&homePage===page)$(button).setAttribute('aria-current','page')
+ else $(button).removeAttribute('aria-current')
+}
+const messages=personalMessages()
+drawUnread(messages)
 if(!w){
  L=[]
- drawMyWorks()
+ if(homePage==='messages')drawMessages(messages)
+ else drawMyWorks(homePage==='team'&&isAdmin)
  return
 }
 L=schedule(w.list)
 let n=L.filter(x=>x.s===3).length,p=Math.round(n*100/(L.length||1)),issues=L.flatMap(pending).length
-$('#top').innerHTML='<div class="row title"><h1 tabindex="-1">'+E(w.name)+'</h1><button class="plain" aria-label="Editar demanda e participantes" title="Editar demanda e participantes" onclick="renameWork()">'+I('edit')+'</button><button class="primary right" onclick="edit()">'+I('plus')+' Novo item</button>'+(!readOnly&&w.archivedAt?'<button class="archive-action" onclick="changeArchive(false)">Reabrir demanda</button>':!readOnly&&L.length&&n===L.length?'<button class="archive-action" onclick="changeArchive(true)">Arquivar demanda</button>':'')+'</div><div class="row meta summary"><div class="progress"><div style="width:'+p+'%"></div></div><b style="color:#057960">'+p+'%</b> · '+n+' de '+L.length+' projetos/atividades concluídos '+(w.archivedAt?'<span class="tag gray">Arquivada</span>':w.demo?'<span class="tag gray">Demonstração</span>':'')+'</div>'
+$('#top').innerHTML='<div class="row title"><h1 tabindex="-1">'+E(w.name)+'</h1><button class="plain" aria-label="Editar demanda e participantes" title="Editar demanda e participantes" onclick="renameWork()">'+I('edit')+'</button><button class="primary right" onclick="edit()">'+I('plus')+' Novo item</button>'+(!readOnly&&w.archivedAt?'<button class="archive-action" onclick="changeArchive(false)">Reabrir demanda</button>':L.length&&n===L.length?'<button class="archive-action" onclick="changeArchive(true)">Arquivar demanda</button>':'')+'</div><div class="row meta summary"><div class="progress"><div style="width:'+p+'%"></div></div><b style="color:#057960">'+p+'%</b> · '+n+' de '+L.length+' projetos/atividades concluídos '+(w.archivedAt?'<span class="tag gray">Arquivada</span>':w.demo?'<span class="tag gray">Demonstração</span>':'')+'</div>'
 $('nav').innerHTML=['Kanban','Gantt','Etapas'].map((t,i)=>'<button class="'+(i===view?'on':'')+'" onclick="view='+i+';draw()">'+I(['board','chart','issue'][i])+t+(i===2?'<span class="count">'+issues+'</span>':'')+'</button>').join('')
 $('#filters').innerHTML=I('filter')+'Filtros'+(owner||filter?' •':'')
 let A=L.filter(x=>(!owner||x.owner===owner)&&(!filter||(filter==='late'?late(x):filter==='blocked'?blocked(x).length:pending(x).length))&&[x.name,x.owner,...x.items.map(i=>i.t)].join(' ').toLowerCase().includes($('#q').value.toLowerCase().trim()))
@@ -441,13 +462,12 @@ function colorOptions(value){
 }
 async function suggestOwners(list){
  try{
-  const {assignees}=await api('works?assignees=1')
+  const {participants}=await api('works?participants=1')
   if(!list.isConnected)return
-  const options=new Map(assignees.map(({name,sector})=>[name,sector]))
-  for(const project of L)if(project.owner&&!options.has(project.owner))options.set(project.owner,'')
-  list.innerHTML=[...options].map(([name,sector])=>
-   '<option value="'+E(name)+'"'+(sector?' label="'+E(sector)+'"':'')+'></option>'
-  ).join('')
+  list.innerHTML=participants.map(({name,sector,login})=>{
+   const value=name===login?name:name+' · '+login
+   return '<option value="'+E(value)+'" data-login="'+E(login)+'" data-name="'+E(name)+'"'+(sector?' label="'+E(sector)+'"':'')+'></option>'
+  }).join('')
  }catch{
   // The optional field still accepts text if the directory is unavailable.
  }
@@ -487,8 +507,9 @@ function stageProgress(project){
 function card(x){
  const ink=projectInk(x)
  const accent=projectAccent(ink)
+ const unread=responsibleProject(x)?(x.comments||[]).filter(unreadComment).length:0
  const initial=x.owner.split(/ +/).slice(0,2).map(a=>a[0]).join('').toUpperCase()
-return '<article class="kanban-card" style="--card-accent:'+accent+';--card-tint:'+accent+'30;--card-ink:'+ink+'" data-project="'+x.id+'" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" draggable="'+(!readOnly&&!w?.archivedAt)+'"  ondragstart="drag='+x.id+'" ondragend="drag=null;clearDrop()" onclick="edit('+x.id+')"><div class="row"><span class="icon">'+I(types[x.type])+'</span><span class="code">PF-'+String(x.id+1).padStart(3,'0')+'</span><span class="right muted">'+I('more')+'</span></div><h3>'+E(x.name)+'</h3><div class="meta row '+(late(x)?'late':'')+'">'+I('date')+fmt(x.a)+' – '+fmt(x.b)+(x.reason?'<span class="tag gray" title="'+E(x.reason)+'">Ajustado · '+x.reason.slice(0,2)+'</span>':'')+waits(x)+(x.comments?.length?'<span class="tag gray">'+x.comments.length+' '+(x.comments.length===1?'comentário':'comentários')+'</span>':'')+'</div>'+stageProgress(x)+'<div class="person"><span class="avatar">'+E(initial||'?')+'</span>'+E(x.owner||'Sem responsável')+'</div></article>'}
+return '<article class="kanban-card" style="--card-accent:'+accent+';--card-tint:'+accent+'30;--card-ink:'+ink+'" data-project="'+x.id+'" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" draggable="'+(!readOnly&&!w?.archivedAt)+'"  ondragstart="drag='+x.id+'" ondragend="drag=null;clearDrop()" onclick="edit('+x.id+')"><div class="row"><span class="icon">'+I(types[x.type])+'</span><span class="code">PF-'+String(x.id+1).padStart(3,'0')+'</span><span class="right muted">'+I('more')+'</span></div><h3>'+E(x.name)+'</h3><div class="meta row '+(late(x)?'late':'')+'">'+I('date')+fmt(x.a)+' – '+fmt(x.b)+(x.reason?'<span class="tag gray" title="'+E(x.reason)+'">Ajustado · '+x.reason.slice(0,2)+'</span>':'')+waits(x)+(unread?'<span class="tag new-messages">'+unread+' '+(unread===1?'mensagem nova':'mensagens novas')+'</span>':'')+(x.comments?.length?'<span class="tag gray">'+x.comments.length+' '+(x.comments.length===1?'comentário':'comentários')+'</span>':'')+'</div>'+stageProgress(x)+'<div class="person"><span class="avatar">'+E(initial||'?')+'</span>'+E(x.owner||'Sem responsável')+'</div></article>'}
 function validate(x){
 if(x.budget&&x.s&&!L.some(t=>!t.budget))return 'Cadastre pelo menos um projeto ou atividade antes de iniciar o orçamento.'
 if(!x.name.trim())return 'Informe o nome do projeto/atividade.'
@@ -733,7 +754,12 @@ if($('#remove'))$('#remove').onclick=()=>{
  })
  reset();save()
 }
-$('#editor').onsubmit=e=>{e.preventDefault();$('#add').click();let f=new FormData(e.target);Object.assign(x,{...selectedProject(f,x),owner:f.get('owner').trim(),notes:f.get('notes'),...readDates()})
+$('#editor').onsubmit=e=>{e.preventDefault();$('#add').click();let f=new FormData(e.target)
+const responsible=f.get('owner').trim()
+const account=[...$('#names').options].find(option=>option.dataset.login&&option.value===responsible)
+if(account)x.ownerLogin=account.dataset.login
+else if(responsible!==old?.owner)delete x.ownerLogin
+Object.assign(x,{...selectedProject(f,x),owner:account?.dataset.name??responsible,notes:f.get('notes'),...readDates()})
 const color=cardColor(f.get('color'))
 if(color)x.color=color
 else delete x.color
@@ -793,36 +819,109 @@ function selectWork(index){
  adopt(db.works,work.id)
  $('#top h1').focus()
 }
-function openMyWorks(){
+function openMyWorks(page='mine'){
+ homePage=page
  reset()
  adopt(db.works)
  $('#top h1').focus()
 }
-function drawMyWorks(){
- const cards={active:[],archived:[]}
+const demandPalette=['#2563eb','#0d9488','#9333ea','#ea580c','#be123c','#475569']
+const archiveReady=work=>!work.archivedAt&&work.list.length>0&&work.list.every(project=>project.s===3)
+function demandCard(work,index){
+ const total=work.list.length, done=work.list.filter(project=>project.s===3).length
+ const percent=Math.round(100*done/(total||1))
+ const key=work.id||work.name
+ const color=cardColor(work.color)||demandPalette[Array.from(key).reduce((n,c)=>n+c.charCodeAt(0),0)%demandPalette.length]
+ const actions=[
+  !readOnly&&!work.archivedAt?'<button type="button" onclick="renameWork(false,'+index+')">Editar</button>':'',
+  archiveReady(work)?'<button type="button" onclick="changeArchive(true,'+index+')">Arquivar</button>':'',
+  !readOnly&&work.archivedAt?'<button type="button" onclick="changeArchive(false,'+index+')">Reabrir</button>':'',
+  isAdmin?'<button type="button" class="late" onclick="deleteWork('+index+')">Excluir</button>':''
+ ].join('')
+ return '<article class="demand-card-shell" style="--demand-color:'+color+'"><button class="demand-card" onclick="selectWork('+index+')">'+
+  '<span class="demand-card-name">'+E(work.name)+(work.demo?' (exemplo)':'')+'</span>'+
+  '<span class="demand-card-count">'+(total?done+' de '+total+' projetos/atividades concluídos':'Sem projetos/atividades')+'</span>'+
+  (total?'<span class="demand-card-progress"><span class="progress" aria-hidden="true"><span style="width:'+percent+'%"></span></span><b>'+percent+'%</b></span>':'')+'</button>'+
+  (actions?'<div class="row demand-actions">'+actions+'</div>':'')+'</article>'
+}
+function drawMyWorks(all=false){
+ const cards={active:[],ready:[],archived:[]}
  for(const [index,work] of db.works.entries()){
-  if(!currentLogin||!work.participants?.includes(currentLogin))continue
-  const total=work.list.length, done=work.list.filter(project=>project.s===3).length
-  const percent=Math.round(100*done/(total||1))
-  const group=work.archivedAt?'archived':'active'
-  cards[group].push('<button class="demand-card'+(work.archivedAt?' archived-card':'')+'" onclick="selectWork('+index+')">'+
-   '<span class="demand-card-name">'+E(work.name)+(work.demo?' (exemplo)':'')+'</span>'+
-   '<span class="demand-card-count">'+(total?done+' de '+total+' projetos/atividades concluídos':'Sem projetos/atividades')+'</span>'+
-   (total?'<span class="demand-card-progress"><span class="progress" aria-hidden="true"><span style="width:'+percent+'%"></span></span><b>'+percent+'%</b></span>':'')+'</button>')
+  if(!all&&(!currentLogin||!work.participants?.includes(currentLogin)))continue
+  const group=work.archivedAt?'archived':all&&archiveReady(work)?'ready':'active'
+  cards[group].push(demandCard(work,index))
  }
- $('#top').innerHTML='<div class="row title"><h1 tabindex="-1">Minhas demandas</h1>'+
+ $('#top').innerHTML='<div class="row title"><h1 tabindex="-1">'+(all?'Demandas da equipe':'Minhas demandas')+'</h1>'+
   (readOnly?'':'<button class="primary right" onclick="renameWork(true)">'+I('plus')+' Nova demanda</button>')+'</div>'
- if(!cards.active.length&&!cards.archived.length){
+ if(!all&&!cards.active.length&&!cards.archived.length){
   $('#content').innerHTML='<p>Você ainda não está indicado como participante em uma demanda.</p>'+
    (db.works.length?'<button onclick="projects()">Ver todas as demandas</button>':'')
   return
  }
- const grid=items=>'<div class="demand-grid">'+items.join('')+'</div>'
- $('#content').innerHTML='<div class="demand-home"><section aria-labelledby="active-demands"><h2 id="active-demands">Ativas</h2>'+
-  (cards.active.length?grid(cards.active):'<p class="meta">Nenhuma demanda ativa.</p>')+'</section>'+
-  (cards.archived.length?'<section aria-labelledby="archived-demands"><h2 id="archived-demands">Arquivadas</h2>'+grid(cards.archived)+'</section>':'')+'</div>'
+ const section=(label,key)=>'<section aria-labelledby="'+key+'-demands"><h2 id="'+key+'-demands">'+label+'</h2>'+
+  (cards[key].length?(all?cards[key].join(''):'<div class="demand-grid">'+cards[key].join('')+'</div>'):'<p class="meta">Nenhuma demanda.</p>')+'</section>'
+ $('#content').innerHTML='<div class="demand-home'+(all?' team-demands':'')+'">'+section('Ativas','active')+
+  (all?section('Prontas para arquivar','ready'):'')+(all||cards.archived.length?section('Arquivadas','archived'):'')+'</div>'
+}
+function responsibleProject(project){
+ return project.ownerLogin?project.ownerLogin===currentLogin:responsibleAliases.includes(project.owner.trim().toLowerCase())
+}
+function unreadComment(comment){return comment.author!==currentLogin&&!readMessages.has(comment.id)}
+function personalMessages(){
+ const result=[]
+ for(const [workIndex,work] of db.works.entries()){
+  for(const project of work.list){
+   if(!responsibleProject(project))continue
+   for(const comment of project.comments||[]){
+    if(comment.author!==currentLogin)result.push({workIndex,work,project,comment,unread:unreadComment(comment)})
+   }
+  }
+ }
+ return result.sort((a,b)=>Number(b.unread)-Number(a.unread)||b.comment.created-a.comment.created)
+}
+function drawUnread(messages){
+ const badge=$('#unread')
+ const count=messages.filter(message=>message.unread).length
+ const text=count?String(count):''
+ if(badge.textContent!==text){
+  badge.textContent=text
+  badge.setAttribute('aria-label',count===1?'1 mensagem não lida':count+' mensagens não lidas')
+ }
+ badge.hidden=!count
+}
+function drawMessages(messages){
+ $('#top').innerHTML='<div class="row title"><h1 tabindex="-1">Mensagens</h1></div>'
+ $('#content').innerHTML=messages.length?'<div class="message-list">'+messages.map(({workIndex,work,project,comment,unread})=>
+  '<article class="card-comment'+(unread?' unread':'')+'"><div class="row"><b>'+E(comment.author)+'</b>'+
+  (unread?'<span class="tag gray">Não lida</span>':'')+'<time class="meta right">'+when(comment.created)+'</time></div>'+
+  '<div class="meta message-context">'+E(work.name)+' · '+E(project.name)+'</div><p>'+E(comment.text)+'</p><div class="row foot">'+
+  '<button onclick="openMessageCard('+workIndex+','+project.id+')">Abrir cartão</button>'+
+  (unread?'<button data-comment="'+E(comment.id)+'" onclick="markMessage(this)">Marcar como lida</button>':'')+'</div></article>'
+ ).join('')+'</div>':'<p>Nenhuma mensagem nos projetos/atividades sob sua responsabilidade.</p>'
+}
+function openMessageCard(index,projectId){
+ selectWork(index)
+ edit(projectId)
+ $('#comments-heading').scrollIntoView({block:'nearest'})
+}
+async function markMessage(button){
+ const message=personalMessages().find(({comment})=>comment.id===button.dataset.comment)
+ if(!message||busy)return
+ const {work,project,comment}=message
+ button.disabled=true
+ lock(true)
+ try{
+  const result=await api('works?readMessage=1',{id:work.id,projectId:project.id,commentId:comment.id})
+  readMessages.add(result.read)
+  draw()
+  $('#top h1').focus()
+ }catch(err){
+  toast(err.message)
+  button.disabled=false
+ }finally{lock(false)}
 }
 function projects(){
+ if(isAdmin){openMyWorks('team');return}
  const group=archived=>db.works.map((o,i)=>!!o.archivedAt===archived?
   '<button style="margin-top:10px;width:100%" onclick="selectWork('+i+')">'+I('works')+E(o.name)+(o.demo?' (exemplo)':'')+'</button>':'').join('')
  const active=group(false),archived=group(true)
@@ -830,9 +929,9 @@ function projects(){
   '<h3>Arquivadas</h3>'+(archived||'<p class="meta">Nenhuma demanda arquivada.</p>')+
   (readOnly?'':'<button class="primary foot" onclick="renameWork(true)">+ Nova demanda</button>'))
 }
-async function changeArchive(archive){
- const work=w
- if(readOnly||!work||busy)return
+async function changeArchive(archive,index=db.i){
+ const work=db.works[index]
+ if(!work||busy||(!archive&&readOnly))return
  lock(true)
  try{
   const action=archive?'archiveWork':'restoreWork'
@@ -840,7 +939,7 @@ async function changeArchive(archive){
   Object.assign(work,result)
   reset()
   version=null
-  adopt(db.works,archive?null:work.id)
+  adopt(db.works,archive&&w?.id===work.id?null:w?.id)
   toast(archive?'Demanda arquivada. Consulte em Demandas → Arquivadas.':'Demanda reaberta.')
   refreshActivity()
  }catch(err){
@@ -850,11 +949,12 @@ async function changeArchive(archive){
   if(version===null)refresh(true)
  }
 }
-async function renameWork(create=false){
- if(readOnly||busy||(!create&&(!w||w.archivedAt)))return
+async function renameWork(create=false,index=db.i){
+ const work=db.works[index]
+ if(readOnly||busy||(!create&&(!work||work.archivedAt)))return
  const title=create?'Nova demanda':'Editar demanda'
- const selected=new Set(create?[currentLogin].filter(Boolean):w.participants||[])
- const name=create?'':w.name
+ const selected=new Set(create?[currentLogin].filter(Boolean):work.participants||[])
+ const name=create?'':work.name
  show(title,'<p class="meta">Carregando participantes da equipe…</p>')
  const modal=$('#modal'), loading=modal.firstElementChild
  try{
@@ -868,6 +968,7 @@ async function renameWork(create=false){
    '<label class="participant-option"><input type="checkbox" name="participants" value="'+E(login)+'" '+(selected.has(login)?'checked':'')+'><span>'+E(name)+
    (login===currentLogin?' (você)':name!==login?' · '+E(login):'')+(sector?' · '+E(sector):'')+'</span></label>').join('')
   show(title,'<form id="demandForm"><label>Nome da demanda<input name="name" required maxlength="100" value="'+E(name)+'"></label>'+
+   '<label>Cor da demanda<select name="demandColor">'+colorOptions(work?.color).replace('Padrão da disciplina','Automática')+'</select></label>'+
    '<fieldset><legend>Participantes</legend><div class="participant-list">'+choices+'</div></fieldset><button class="primary foot">Salvar</button></form>')
   const form=$('#demandForm')
   form.onsubmit=e=>{
@@ -875,9 +976,10 @@ async function renameWork(create=false){
    const data=new FormData(form), name=data.get('name').trim()
    if(!name)return fail('Informe um nome.')
    const participants=data.getAll('participants').sort()
-   if(create){db.i=db.works.push({name,participants,list:[]})-1;reset()}
-   else Object.assign(w,{name,participants})
-   save()
+   const color=data.get('demandColor')
+   if(create){db.i=db.works.push({name,color,participants,list:[]})-1;reset()}
+   else{db.i=index;Object.assign(work,{name,color,participants})}
+   save(!create)
   }
  }catch(err){
   if(modal.open&&modal.firstElementChild===loading)fail(err.message)
@@ -897,6 +999,10 @@ function merge(base,local,remote){
   if(remote.name!==base.name&&remote.name!==local.name)clash(base.name)
   result.name=local.name
  }
+ if((local.color||'')!==(base.color||'')){
+  if((remote.color||'')!==(base.color||'')&&remote.color!==local.color)clash(base.name)
+  result.color=local.color
+ }
  const prior=new Set(base.participants||[]), selected=new Set(local.participants??prior)
  const merged=new Set(remote.participants||[])
  for(const login of prior)if(!selected.has(login))merged.delete(login)
@@ -909,7 +1015,7 @@ function merge(base,local,remote){
   if(!same(comparable(a),comparable(c))){
    if(!b||!c)clash(a.name)
 
-   const groups=[['s','planA','planB','deps','links','autoDates'],['type','name','custom','standard','detail'],['owner'],['color'],['notes'],['items']]
+   const groups=[['s','planA','planB','deps','links','autoDates'],['type','name','custom','standard','detail'],['owner','ownerLogin'],['color'],['notes'],['items']]
    for(const keys of groups){
     const modified=(x,y)=>keys.some(k=>!same(x[k],y[k]))
     if(!modified(a,b))continue
@@ -1015,11 +1121,12 @@ function localValue(key){try{return localStorage.getItem(key)}catch{return null}
 function idle(){return !busy&&!$('#modal').open&&drag==null}
 function showGate(message){
  if(!snapshot&&$('#emailForm'))return
- snapshot=null;currentLogin='';db={i:-1,works:[]};w=L=null;$('#modal').close()
+ snapshot=null;currentLogin='';homePage='mine';responsibleAliases=[];readMessages.clear();db={i:-1,works:[]};w=L=null;$('#modal').close()
  $('#top').innerHTML='';$('#content').innerHTML='';$('.bar').hidden=true
  $('#activity').hidden=true;$('#activity').open=false;$('#activity>div').replaceChildren()
- $('#myWorks').removeAttribute('aria-current')
- $('#gate').hidden=false;$('#legacy').hidden=true;$('#who').textContent='';$('#who').title='';$('#problem').textContent=message;$('#works').disabled=$('#myWorks').disabled=$('#backup').disabled=true;$('#members').hidden=true
+ for(const id of ['#myWorks','#works','#inbox'])$(id).removeAttribute('aria-current')
+ drawUnread([])
+ $('#gate').hidden=false;$('#legacy').hidden=true;$('#who').textContent='';$('#who').title='';$('#problem').textContent=message;$('#works').disabled=$('#myWorks').disabled=$('#inbox').disabled=$('#backup').disabled=true;$('#members').hidden=true
  statusText('Sem acesso',true)
 }
 async function refresh(force=false){
@@ -1029,19 +1136,26 @@ async function refresh(force=false){
  try{
   let info=await api('works'+(version===null||force?'':'?v='+encodeURIComponent(version)))
   if(token!==generation||!idle())return
-  const wasReader=readOnly
+  const hadAdmin=isAdmin, wasReader=readOnly
   if(isAdmin!==!!info.admin)$('#activity>div').replaceChildren()
   currentLogin=info.login
   isAdmin=!!info.admin
   readOnly=info.role==='viewer'
   document.body.classList.toggle('reader',readOnly)
-  if(wasReader!==readOnly&&snapshot&&!info.works)draw()
+  if(!isAdmin&&homePage==='team')homePage='mine'
+  const aliases=info.responsibleAliases||[], reads=info.readMessages||[]
+  const messagesChanged=!same(aliases,responsibleAliases)||reads.length!==readMessages.size||reads.some(id=>!readMessages.has(id))
+  responsibleAliases=aliases
+  readMessages=new Set(reads)
+  if(snapshot&&!info.works){
+   if(wasReader!==readOnly||hadAdmin!==isAdmin||messagesChanged)draw()
+  }
   $('#members').hidden=!info.admin
   $('#activity').hidden=false
   $('#who').textContent=info.user.split(/ +/).slice(0,2).map(n=>n[0]).join('').toUpperCase()
   $('#who').title=info.user
   $('#exit').hidden=false
-  $('#gate').hidden=true;$('#works').disabled=$('#myWorks').disabled=$('#backup').disabled=false
+  $('#gate').hidden=true;$('#works').disabled=$('#myWorks').disabled=$('#inbox').disabled=$('#backup').disabled=false
   if(info.works){
    adopt(info.works,w?.id)
    version=info.version
@@ -1078,18 +1192,19 @@ function download(data,name){
  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
  link.download=name+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)
 }
-async function save(){
+async function save(keepPage=false){
+ const previousId=w?.id
  const o=db.works[db.i]
  $('#modal').close()
  if(!o)return
  const base=snapshot.works.find(x=>x.id===o.id)
- if(base&&same(base,o)){generation++;adopt(db.works,o.id);return}
+ if(base&&same(base,o)){generation++;adopt(db.works,keepPage?previousId:o.id);return}
  if(readOnly||o.archivedAt){adopt(structuredClone(snapshot.works),snapshot.works[snapshot.i]?.id);return}
  if(!base){o.id=crypto.randomUUID();o.revision=0}
  lock(true);statusText('Salvando…')
  try{
   db.works[db.i]=await writeWork(o,base)
-  version=null;adopt(db.works,o.id);refreshActivity()
+  version=null;adopt(db.works,keepPage?previousId:o.id);refreshActivity()
  }catch(e){
   const draft=structuredClone(o)
   adopt(structuredClone(snapshot.works),snapshot.works[snapshot.i]?.id)
@@ -1164,11 +1279,23 @@ function renderPanel(){
  }
  $('#modal').scrollTop=0
 }
-function deleteWork(index){
+async function deleteWork(index){
  const work=db.works[index]
- if(!isAdmin||!work)return
+ if(!isAdmin||!work||busy)return
  if(confirm('Excluir a demanda “'+work.name+'” com todos os projetos/atividades e etapas? A exclusão ficará no histórico.')){
-  openAdmin({action:'deleteWork',id:work.id,revision:work.revision})
+  const action={action:'deleteWork',id:work.id,revision:work.revision}
+  if($('#modal').open&&$('#admin'))return openAdmin(action)
+  lock(true)
+  try{
+   await api('works',action)
+   version=null
+   adopt(db.works.filter(item=>item.id!==work.id),w?.id)
+   toast('Demanda excluída.')
+   refreshActivity()
+  }catch(err){
+   version=null
+   toast(err.message)
+  }finally{lock(false);refresh(true)}
  }
 }
 async function refreshActivity(force=false){
@@ -1264,7 +1391,7 @@ function personForm(i){
  picks.forEach(b=>b.onclick=()=>{sector.value=b.textContent;sector.oninput()})
  sector.oninput()
  r.disabled=profile
- r.onchange=()=>$('#scope').textContent=({admin:'Edita todas as demandas, exclui projetos/atividades, consulta o histórico e gerencia colaboradores e leitores. Só o proprietário gerencia administradores.',editor:'Pode consultar, criar, editar e exportar demandas, além de excluir projetos/atividades.',viewer:'Pode consultar todas as demandas e etapas. A edição, a importação e o botão de backup ficam desativados.'})[r.value]
+ r.onchange=()=>$('#scope').textContent=({admin:'Edita todas as demandas, exclui projetos/atividades, consulta o histórico e gerencia colaboradores e leitores. Só o proprietário gerencia administradores.',editor:'Pode consultar, criar, editar e exportar demandas, além de excluir projetos/atividades.',viewer:'Pode consultar demandas, comentar nos cartões e arquivar demandas concluídas.'})[r.value]
  r.onchange()
  f.onsubmit=e=>{
   e.preventDefault()
