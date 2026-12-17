@@ -69,8 +69,9 @@ dialog:has(#admin){width:min(860px,96vw);max-height:90vh}
 .dependency-dates{margin:9px 0}.dependency-dates ul{margin:4px 0 0;padding-inline-start:19px}.dependency-dates li{margin:6px 0}.dependency-dates small{display:block;font-size:12px}
 .date-suggestion{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0;padding:8px 10px;border-radius:7px;background:#eaf6f1}
 .card-comments{border-top:1px solid #dde4e8;margin-top:22px;padding-top:12px}.card-comment{padding:9px 12px;background:#f3f6f7;border-radius:8px;margin:8px 0}.card-comment p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0}.card-comments textarea{resize:vertical}.card-comments time{font-size:12px}
+.participant-list{max-height:230px;overflow:auto}.participant-option{display:flex;align-items:flex-start;gap:8px;margin:0;padding:7px 2px;overflow-wrap:anywhere}.participant-option input{flex:none;margin:3px 0 0}
 </style>
-<header><div class="row"><svg style="width:35px;height:36px" viewBox="0 0 36 36"><path fill="#057960" d="M1 10L18 1 35 10 18 19Z"/><path fill="#18aa88" d="M1 18l5-3 12 6 12-6 5 3-17 9z"/><path fill="#057960" d="M1 26l5-3 12 6 12-6 5 3-17 9z"/></svg><strong>Project Flow</strong></div><span class="divider"></span><button class="plain" id="works" disabled onclick="projects()"></button><button class="plain right" id="sync" onclick="refresh(true)">Conectando…</button><button hidden class="plain" id="members" onclick="section=0;openAdmin()">Administração</button><button disabled class="plain" id="backup" onclick="dataMenu()" title="Dados e backup"></button><span class="avatar" id="who"></span><a href="/" onclick="exitFlow(event)" id="exit" hidden>Sair</a></header>
+<header><div class="row"><svg style="width:35px;height:36px" viewBox="0 0 36 36"><path fill="#057960" d="M1 10L18 1 35 10 18 19Z"/><path fill="#18aa88" d="M1 18l5-3 12 6 12-6 5 3-17 9z"/><path fill="#057960" d="M1 26l5-3 12 6 12-6 5 3-17 9z"/></svg><strong>Project Flow</strong></div><span class="divider"></span><button class="plain" id="works" disabled onclick="projects()"></button><button class="plain" id="myWorks" disabled onclick="projects(true)">Minhas demandas</button><button class="plain right" id="sync" onclick="refresh(true)">Conectando…</button><button hidden class="plain" id="members" onclick="section=0;openAdmin()">Administração</button><button disabled class="plain" id="backup" onclick="dataMenu()" title="Dados e backup"></button><span class="avatar" id="who"></span><a href="/" onclick="exitFlow(event)" id="exit" hidden>Sair</a></header>
 <main><div id="gate"><h2>Project Flow</h2><p id="problem">Carregando demandas da equipe…</p><button onclick="refresh(true)">Atualizar</button><a id="signin" href="/" target="_top">Entrar na conta</a></div><button id="legacy" hidden onclick="dataMenu()">Demandas locais encontradas · Revisar importação</button><div id="top"></div><div class="row bar" hidden><nav></nav><div class="search right"><input type="search" id="q" placeholder="Buscar projeto/atividade..." oninput="draw()"></div><button id="filters" onclick="filterMenu()"></button></div><div id="content"></div><details id="activity" hidden><summary>Histórico de ações da equipe</summary><div></div></details></main><dialog id="modal"></dialog><div id="toast" role="status"></div>
 <script>
 const $=s=>document.querySelector(s),paths={
@@ -398,7 +399,7 @@ if(!w){
 }
 L=schedule(w.list)
 let n=L.filter(x=>x.s===3).length,p=Math.round(n*100/(L.length||1)),issues=L.flatMap(pending).length
-$('#top').innerHTML='<div class="row title"><h1>'+E(w.name)+'</h1><button class="plain" aria-label="Renomear demanda" onclick="renameWork()">'+I('edit')+'</button><button class="primary right" onclick="edit()">'+I('plus')+' Novo item</button>'+(!readOnly&&w.archivedAt?'<button class="archive-action" onclick="changeArchive(false)">Reabrir demanda</button>':!readOnly&&L.length&&n===L.length?'<button class="archive-action" onclick="changeArchive(true)">Arquivar demanda</button>':'')+'</div><div class="row meta summary"><div class="progress"><div style="width:'+p+'%"></div></div><b style="color:#057960">'+p+'%</b> · '+n+' de '+L.length+' projetos/atividades concluídos '+(w.archivedAt?'<span class="tag gray">Arquivada</span>':w.demo?'<span class="tag gray">Demonstração</span>':'')+'</div>'
+$('#top').innerHTML='<div class="row title"><h1>'+E(w.name)+'</h1><button class="plain" aria-label="Editar demanda e participantes" title="Editar demanda e participantes" onclick="renameWork()">'+I('edit')+'</button><button class="primary right" onclick="edit()">'+I('plus')+' Novo item</button>'+(!readOnly&&w.archivedAt?'<button class="archive-action" onclick="changeArchive(false)">Reabrir demanda</button>':!readOnly&&L.length&&n===L.length?'<button class="archive-action" onclick="changeArchive(true)">Arquivar demanda</button>':'')+'</div><div class="row meta summary"><div class="progress"><div style="width:'+p+'%"></div></div><b style="color:#057960">'+p+'%</b> · '+n+' de '+L.length+' projetos/atividades concluídos '+(w.archivedAt?'<span class="tag gray">Arquivada</span>':w.demo?'<span class="tag gray">Demonstração</span>':'')+'</div>'
 $('nav').innerHTML=['Kanban','Gantt','Etapas'].map((t,i)=>'<button class="'+(i===view?'on':'')+'" onclick="view='+i+';draw()">'+I(['board','chart','issue'][i])+t+(i===2?'<span class="count">'+issues+'</span>':'')+'</button>').join('')
 $('#filters').innerHTML=I('filter')+'Filtros'+(owner||filter?' •':'')
 let A=L.filter(x=>(!owner||x.owner===owner)&&(!filter||(filter==='late'?late(x):filter==='blocked'?blocked(x).length:pending(x).length))&&[x.name,x.owner,...x.items.map(i=>i.t)].join(' ').toLowerCase().includes($('#q').value.toLowerCase().trim()))
@@ -779,13 +780,14 @@ function selectWork(index){
  $('#modal').close()
  adopt(db.works,db.works[index]?.id)
 }
-function projects(){
- const group=archived=>db.works.map((o,i)=>!!o.archivedAt===archived?
+function participates(work,login){return !!login&&work.participants?.includes(login)===true}
+function projects(mine=false){
+ const group=archived=>db.works.map((o,i)=>!!o.archivedAt===archived&&(!mine||participates(o,currentLogin))?
   '<button style="margin-top:10px;width:100%" onclick="selectWork('+i+')">'+I('works')+E(o.name)+(o.demo?' (exemplo)':'')+'</button>':'').join('')
  const active=group(false),archived=group(true)
- show('Demandas','<h3>Ativas</h3>'+(active||'<p class="meta">Nenhuma demanda ativa.</p>')+
+ show(mine?'Minhas demandas':'Demandas', (mine?'<p class="meta">Demandas em que sua conta está indicada como participante.</p>':'')+'<h3>Ativas</h3>'+(active||'<p class="meta">Nenhuma demanda ativa.</p>')+
   '<h3>Arquivadas</h3>'+(archived||'<p class="meta">Nenhuma demanda arquivada.</p>')+
-  (readOnly?'':'<button class="primary foot" onclick="renameWork(true)">+ Nova demanda</button>'))
+  (mine||readOnly?'':'<button class="primary foot" onclick="renameWork(true)">+ Nova demanda</button>'))
 }
 async function changeArchive(archive){
  const work=w
@@ -807,8 +809,40 @@ async function changeArchive(archive){
   if(version===null)refresh(true)
  }
 }
-function renameWork(create=false){if(readOnly||(!create&&w?.archivedAt))return;show(create?'Nova demanda':'Renomear demanda','<form><label>Nome da demanda<input required maxlength="100" value="'+(create?'':E(w.name))+'"></label><button class="primary foot">Salvar</button></form>');$('form').onsubmit=e=>{e.preventDefault();let name=$('form input').value.trim();if(!name)return fail('Informe um nome.');if(create){db.i=db.works.push({name,list:[]})-1;reset()}else w.name=name;save()}}
-let snapshot,version=null,busy=false,generation=0,fetching=false,disconnected=false,hosted=false
+async function renameWork(create=false){
+ if(readOnly||busy||(!create&&(!w||w.archivedAt)))return
+ const title=create?'Nova demanda':'Editar demanda'
+ const selected=new Set(create?[currentLogin].filter(Boolean):w.participants||[])
+ const name=create?'':w.name
+ show(title,'<p class="meta">Carregando participantes da equipe…</p>')
+ const modal=$('#modal'), loading=modal.firstElementChild
+ try{
+  const {participants}=await api('works?participants=1')
+  if(!modal.open||modal.firstElementChild!==loading)return
+  const active=new Set(participants.map(({login})=>login))
+  for(const login of selected){
+   if(!active.has(login))participants.push({login,name:login,sector:'Cadastro inativo ou removido'})
+  }
+  const choices=participants.map(({login,name,sector})=>
+   '<label class="participant-option"><input type="checkbox" name="participants" value="'+E(login)+'" '+(selected.has(login)?'checked':'')+'><span>'+E(name)+
+   (login===currentLogin?' (você)':name!==login?' · '+E(login):'')+(sector?' · '+E(sector):'')+'</span></label>').join('')
+  show(title,'<form id="demandForm"><label>Nome da demanda<input name="name" required maxlength="100" value="'+E(name)+'"></label>'+
+   '<fieldset><legend>Participantes</legend><div class="participant-list">'+choices+'</div></fieldset><button class="primary foot">Salvar</button></form>')
+  const form=$('#demandForm')
+  form.onsubmit=e=>{
+   e.preventDefault()
+   const data=new FormData(form), name=data.get('name').trim()
+   if(!name)return fail('Informe um nome.')
+   const participants=data.getAll('participants').sort()
+   if(create){db.i=db.works.push({name,participants,list:[]})-1;reset()}
+   else Object.assign(w,{name,participants})
+   save()
+  }
+ }catch(err){
+  if(modal.open&&modal.firstElementChild===loading)fail(err.message)
+ }
+}
+let snapshot,version=null,busy=false,generation=0,fetching=false,disconnected=false,hosted=false,currentLogin=''
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 function comparable(t){
  if(!t)return null
@@ -822,6 +856,11 @@ function merge(base,local,remote){
   if(remote.name!==base.name&&remote.name!==local.name)clash(base.name)
   result.name=local.name
  }
+ const prior=new Set(base.participants||[]), selected=new Set(local.participants??prior)
+ const merged=new Set(remote.participants||[])
+ for(const login of prior)if(!selected.has(login))merged.delete(login)
+ for(const login of selected)if(!prior.has(login))merged.add(login)
+ result.participants=[...merged].sort()
  for(let a of base.list){
   const b=local.list.find(x=>x.id===a.id),c=result.list.find(x=>x.id===a.id)
   if(same(comparable(a),comparable(b)))continue
@@ -940,10 +979,10 @@ function localValue(key){try{return localStorage.getItem(key)}catch{return null}
 function idle(){return !busy&&!$('#modal').open&&drag==null}
 function showGate(message){
  if(!snapshot&&$('#emailForm'))return
- snapshot=null;db={i:0,works:[]};w=L=null;$('#modal').close()
+ snapshot=null;currentLogin='';db={i:0,works:[]};w=L=null;$('#modal').close()
  $('#top').innerHTML='';$('#content').innerHTML='';$('.bar').hidden=true
  $('#activity').hidden=true;$('#activity').open=false;$('#activity>div').replaceChildren()
- $('#gate').hidden=false;$('#legacy').hidden=true;$('#who').textContent='';$('#who').title='';$('#problem').textContent=message;$('#works').disabled=$('#backup').disabled=true;$('#members').hidden=true
+ $('#gate').hidden=false;$('#legacy').hidden=true;$('#who').textContent='';$('#who').title='';$('#problem').textContent=message;$('#works').disabled=$('#myWorks').disabled=$('#backup').disabled=true;$('#members').hidden=true
  statusText('Sem acesso',true)
 }
 async function refresh(force=false){
@@ -955,6 +994,7 @@ async function refresh(force=false){
   if(token!==generation||!idle())return
   const wasReader=readOnly
   if(isAdmin!==!!info.admin)$('#activity>div').replaceChildren()
+  currentLogin=info.login
   isAdmin=!!info.admin
   readOnly=info.role==='viewer'
   document.body.classList.toggle('reader',readOnly)
@@ -964,7 +1004,7 @@ async function refresh(force=false){
   $('#who').textContent=info.user.split(/ +/).slice(0,2).map(n=>n[0]).join('').toUpperCase()
   $('#who').title=info.user
   $('#exit').hidden=false
-  $('#gate').hidden=true;$('#works').disabled=$('#backup').disabled=false
+  $('#gate').hidden=true;$('#works').disabled=$('#myWorks').disabled=$('#backup').disabled=false
   if(info.works){
    const current=w?.id||localValue('flowSelection')
    adopt(info.works,current)
@@ -1143,7 +1183,7 @@ function historyView(area,findBox,page=panel,endpoint='team?'){
  paint()
 }
 function auditDiff(a,b){
- const labels={name:'Nome',archived:'Arquivada',role:'Perfil',active:'Acesso',sector:'Setor',color:'Cor do cartão',login:'Conta',s:'Situação',owner:'Responsável',a:'Início previsto',b:'Término previsto',autoDates:'Datas automáticas',planA:'Início planejado',planB:'Término planejado',reason:'Ajuste',notes:'Observações',items:'Etapas',deps:'Predecessores',links:'Relações',type:'Disciplina',budget:'Orçamento',detail:'Complemento',standard:'Padrão',custom:'Personalizado',demo:'Demonstração'}
+ const labels={name:'Nome',archived:'Arquivada',participants:'Participantes',role:'Perfil',active:'Acesso',sector:'Setor',color:'Cor do cartão',login:'Conta',s:'Situação',owner:'Responsável',a:'Início previsto',b:'Término previsto',autoDates:'Datas automáticas',planA:'Início planejado',planB:'Término planejado',reason:'Ajuste',notes:'Observações',items:'Etapas',deps:'Predecessores',links:'Relações',type:'Disciplina',budget:'Orçamento',detail:'Complemento',standard:'Padrão',custom:'Personalizado',demo:'Demonstração'}
  const code=id=>'PF-'+String(+id+1).padStart(3,'0')
  function format(k,v){
   if(k==='color')return cardColorLabel(v)
@@ -1201,15 +1241,20 @@ async function importWorks(obj,legacy=false){
  if(!Array.isArray(obj?.works)||!obj.works.length)throw Error('Arquivo inválido.')
  if(!confirm('Adicionar '+obj.works.length+' demanda(s) como cópias visíveis a toda a equipe? As demandas atuais serão mantidas.'))return
  $('#modal').close();lock(true)
- let count=0
+ let count=0, omitted=0
  try{
+  const hasParticipants=obj.works.some(o=>Array.isArray(o?.participants)&&o.participants.length)
+  const active=hasParticipants?new Set((await api('works?participants=1')).participants.map(p=>p.login)):new Set()
   for(const o of obj.works){
    statusText('Importando…')
-   const saved=await writeWork({...o,id:crypto.randomUUID(),revision:0},null)
+   const original=Array.isArray(o?.participants)?o.participants:[]
+   const participants=original.filter(login=>active.has(login))
+   const saved=await writeWork({...o,participants,id:crypto.randomUUID(),revision:0},null)
+   omitted+=original.length-participants.length
    db.works.push(saved);count++
   }
   if(legacy)try{localStorage.setItem('flowImported','1')}catch{}
-  toast(count+' demanda(s) adicionada(s).')
+  toast(count+' demanda(s) adicionada(s).'+(omitted?' '+omitted+' vínculo(s) com contas inativas ou removidas ficaram fora da importação.':''))
  }catch(e){toast('Importação interrompida após '+count+' demanda(s). '+e.message)}
  finally{version=null;reset();adopt(db.works,db.works.at(-1)?.id);lock(false);refresh(true)}
 }

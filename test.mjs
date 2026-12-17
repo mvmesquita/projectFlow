@@ -586,3 +586,68 @@ test('Histórico descreve as operações e os cartões afetados em cada gravaç�
  assert.equal(result.before.list[0].owner,'Ana')
  assert.equal(result.after.list[0].owner,'Bruno')
 })
+
+test('Participantes da demanda são persistidos, auditados e preservados no arquivamento',async()=>{
+ const db=open(':memory:')
+ const root='root@example.org', editor='editor@example.org', reader='reader@example.org'
+ const api=async (login,path='works',body)=>{
+  const request=new Request('https://example.org/api/'+path,body?{
+   method:'POST', headers:{'x-flow':'1','content-type':'application/json'}, body:JSON.stringify(body)
+  }:{})
+  const result=await team(request,db,{login,name:'Mesmo nome'},root)
+  return {status:result.status,...await result.json()}
+ }
+ assert.equal((await api(root,'team',{action:'add',account:editor,sector:'GPE'})).status,200)
+ assert.equal((await api(root,'team',{action:'add',account:reader,role:'viewer'})).status,200)
+ const directory=await api(editor,'works?participants=1')
+ assert.equal(directory.participants.find(p=>p.login===editor).sector,'GPE')
+ assert.deepEqual(directory.participants.map(p=>p.login).sort(),[editor,reader,root])
+ assert.equal((await api(reader,'works?participants=1')).status,403)
+ const id=crypto.randomUUID()
+ const work={id,name:'Demanda',revision:0,list:schedule([task(1,'Etapa','',3,-7,-3,[],[],8)])}
+ assert.equal((await api(editor,'works',{...work,participants:['desconhecido@example.org']})).status,422)
+ assert.equal((await api(editor,'works',{...work,participants:[editor.toUpperCase(),reader,editor]})).status,200)
+ const read=async()=> (await api(editor)).works[0]
+ let saved=await read()
+ assert.deepEqual(saved.participants,[editor,reader])
+ assert.equal((await api(reader)).login,reader)
+ const {participants,...olderClient}=saved
+ assert.equal((await api(editor,'works',{...olderClient,name:'Demanda revisada'})).status,200)
+ saved=await read()
+ assert.deepEqual(saved.participants,[editor,reader])
+ assert.equal((await api(root,'team',{action:'suspend',account:reader,revision:1})).status,200)
+ assert.equal((await api(editor,'works',{...saved,participants:[root,editor,reader]})).status,200)
+ saved=await read()
+ const history=await api(root,'works?activity=1')
+ assert.match(history.events[0].action,/Alteração de participantes/)
+ const detail=await api(root,'team?event='+history.events[0].id)
+ assert.deepEqual(detail.detail.map(o=>o.participants),[[editor,reader],[editor,reader,root]])
+ assert.equal((await api(editor,'works',{id,revision:saved.revision,action:'archiveWork'})).status,200)
+ saved=await read()
+ assert.ok(saved.archivedAt)
+ assert.deepEqual(saved.participants,[editor,reader,root])
+ db.close()
+})
+
+test('Minhas demandas filtra pela conta e mantém ativas e arquivadas acessíveis',()=>{
+ const works=[
+  {name:'Ativa minha',participants:['minha']},
+  {name:'Arquivo meu',participants:['minha'],archivedAt:1},
+  {name:'Outra conta',participants:['outra']},
+  {name:'Demanda antiga'}
+ ]
+ const {projects}=vm.runInNewContext(
+  js.slice(js.indexOf('function participates'),js.indexOf('async function changeArchive'))+';({projects})',
+  {db:{works},currentLogin:'minha',readOnly:true,show:(title,html)=>{screen={title,html}},I:()=>'',E:s=>s}
+ )
+ let screen
+ projects(true)
+ assert.equal(screen.title,'Minhas demandas')
+ assert.match(screen.html,/Ativas.*selectWork\(0\).*Ativa minha.*Arquivadas.*selectWork\(1\).*Arquivo meu/)
+ assert.doesNotMatch(screen.html,/Outra conta|Demanda antiga|Nova demanda/)
+ projects()
+ assert.match(screen.html,/Outra conta.*Demanda antiga/)
+ const base={name:'Demanda',list:[],participants:['a','b']}
+ const merged=merge(base,{...base,participants:['b','c']},{...base,participants:['a','b','d']})
+ assert.deepEqual([...merged.participants],['b','c','d'])
+})
