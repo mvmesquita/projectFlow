@@ -748,3 +748,35 @@ test('Participantes e responsável podem registrar suas próprias leituras',asyn
   assert.equal((await call(root,'works',{id:work.id,revision:3,action:'deleteWork'})).status,200)
  }finally{db.close()}
 })
+
+test('Somente criador e administradores editam o cadastro, inclusive em demandas anteriores',async()=>{
+ const db=open(':memory:')
+ const root='root@example.org', creator='criador@example.org', participant='participante@example.org'
+ const call=async (login,path,body)=>{
+  const request=new Request('https://example.org/api/'+path,body?{
+   method:'POST',headers:{'x-flow':'1','content-type':'application/json'},body:JSON.stringify(body)
+  }:{}),dbCall=await team(request,db,{login},root)
+  return {status:dbCall.status,...await dbCall.json()}
+ }
+ try{
+  for(const account of [creator,participant])assert.equal((await call(root,'team',{action:'add',account})).status,200)
+  const list=schedule([task(1,'Projeto','',0,0,2,[],[],1)])
+  const work={id:crypto.randomUUID(),name:'Demanda',list,revision:0,participants:[creator,participant]}
+  assert.equal((await call(creator,'works',work)).canEditDemand,true)
+  db.prepare("UPDATE works SET data=json_remove(data,'$.createdBy') WHERE id=?").bind(work.id).run()
+  const read=async login=>(await call(login,'works')).works[0]
+  assert.equal((await read(creator)).canEditDemand,true)
+  assert.equal((await read(root)).canEditDemand,true)
+  const current=await read(participant)
+  assert.equal(current.canEditDemand,false)
+  for(const change of [{name:'Outro nome'},{participants:[participant]},{color:'#2255aa'},{demo:true}]){
+   assert.equal((await call(participant,'works',{...current,...change,createdBy:participant,canEditDemand:true})).status,403)
+  }
+  assert.equal((await call(participant,'works',{...current,list:[{...current.list[0],notes:'Atualização no projeto'}]})).status,200)
+  const latest=await read(creator)
+  assert.equal(latest.canEditDemand,true)
+  assert.equal(latest.list[0].notes,'Atualização no projeto')
+  assert.equal((await call(creator,'works',{...latest,name:'Cadastro revisado'})).status,200)
+  assert.equal((await call(root,'works',{...await read(root),color:'#2255aa'})).status,200)
+ }finally{db.close()}
+})

@@ -434,7 +434,7 @@ if(!w){
 }
 L=schedule(w.list)
 let n=L.filter(x=>x.s===3).length,p=Math.round(n*100/(L.length||1)),issues=L.flatMap(pending).length
-$('#top').innerHTML='<div class="row title"><h1 tabindex="-1">'+E(w.name)+'</h1><button class="plain" aria-label="Editar demanda e participantes" title="Editar demanda e participantes" onclick="renameWork()">'+I('edit')+'</button><button class="primary right" onclick="edit()">'+I('plus')+' Novo item</button>'+(!readOnly&&w.archivedAt?'<button class="archive-action" onclick="changeArchive(false)">Reabrir demanda</button>':L.length&&n===L.length?'<button class="archive-action" onclick="changeArchive(true)">Arquivar demanda</button>':'')+'</div><div class="row meta summary"><div class="progress"><div style="width:'+p+'%"></div></div><b style="color:#057960">'+p+'%</b> · '+n+' de '+L.length+' projetos/atividades concluídos '+(w.archivedAt?'<span class="tag gray">Arquivada</span>':w.demo?'<span class="tag gray">Demonstração</span>':'')+'</div>'
+$('#top').innerHTML='<div class="row title"><h1 tabindex="-1">'+E(w.name)+'</h1>'+(canEditDemand(w)?'<button class="plain" aria-label="Editar demanda e participantes" title="Editar demanda e participantes" onclick="renameWork()">'+I('edit')+'</button>':'')+'<button class="primary right" onclick="edit()">'+I('plus')+' Novo item</button>'+(!readOnly&&w.archivedAt?'<button class="archive-action" onclick="changeArchive(false)">Reabrir demanda</button>':L.length&&n===L.length?'<button class="archive-action" onclick="changeArchive(true)">Arquivar demanda</button>':'')+'</div><div class="row meta summary"><div class="progress"><div style="width:'+p+'%"></div></div><b style="color:#057960">'+p+'%</b> · '+n+' de '+L.length+' projetos/atividades concluídos '+(w.archivedAt?'<span class="tag gray">Arquivada</span>':w.demo?'<span class="tag gray">Demonstração</span>':'')+'</div>'
 $('nav').innerHTML=['Kanban','Gantt','Etapas'].map((t,i)=>'<button class="'+(i===view?'on':'')+'" onclick="view='+i+';draw()">'+I(['board','chart','issue'][i])+t+(i===2?'<span class="count">'+issues+'</span>':'')+'</button>').join('')
 $('#filters').innerHTML=I('filter')+'Filtros'+(owner||filter?' •':'')
 let A=L.filter(x=>(!owner||x.owner===owner)&&(!filter||(filter==='late'?late(x):filter==='blocked'?blocked(x).length:pending(x).length))&&[x.name,x.owner,...x.items.map(i=>i.t)].join(' ').toLowerCase().includes($('#q').value.toLowerCase().trim()))
@@ -831,13 +831,16 @@ function openMyWorks(page='mine'){
 }
 const demandPalette=['#2563eb','#0d9488','#9333ea','#ea580c','#be123c','#475569']
 const archiveReady=work=>!work.archivedAt&&work.list.length>0&&work.list.every(project=>project.s===3)
+function canEditDemand(work){
+ return !readOnly&&!!work&&!work.archivedAt&&(isAdmin||work.canEditDemand===true)
+}
 function demandCard(work,index){
  const total=work.list.length, done=work.list.filter(project=>project.s===3).length
  const percent=Math.round(100*done/(total||1))
  const key=work.id||work.name
  const color=cardColor(work.color)||demandPalette[Array.from(key).reduce((n,c)=>n+c.charCodeAt(0),0)%demandPalette.length]
  const actions=[
-  !readOnly&&!work.archivedAt?'<button type="button" onclick="renameWork(false,'+index+')">Editar</button>':'',
+  canEditDemand(work)?'<button type="button" onclick="renameWork(false,'+index+')">Editar</button>':'',
   archiveReady(work)?'<button type="button" onclick="changeArchive(true,'+index+')">Arquivar</button>':'',
   !readOnly&&work.archivedAt?'<button type="button" onclick="changeArchive(false,'+index+')">Reabrir</button>':'',
   isAdmin?'<button type="button" class="late" onclick="deleteWork('+index+')">Excluir</button>':''
@@ -962,7 +965,7 @@ async function changeArchive(archive,index=db.i){
 }
 async function renameWork(create=false,index=db.i){
  const work=db.works[index]
- if(readOnly||busy||(!create&&(!work||work.archivedAt)))return
+ if(readOnly||busy||(!create&&!canEditDemand(work)))return
  const title=create?'Nova demanda':'Editar demanda'
  const selected=new Set(create?[currentLogin].filter(Boolean):work.participants||[])
  const name=create?'':work.name
