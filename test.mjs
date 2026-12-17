@@ -631,8 +631,13 @@ test('Participantes da demanda são persistidos, auditados e preservados no arqu
 test('Minhas demandas abre em cartões e cada cartão entra no Kanban',async()=>{
  const works=[
   {id:'active',name:'Ativa minha',color:'#9333ea',participants:['minha'],list:[]},
-  {id:'archive',name:'Arquivo meu',participants:['minha'],archivedAt:1,list:[{id:42,name:'Projeto concluído',owner:'Mesmo nome',ownerLogin:'minha',s:3,items:[],comments:[{id:'a',author:'equipe',text:'Revisar planilha',created:1}]}]},
-  {id:'other',name:'Outra conta',participants:['outra'],list:[]},
+  {id:'archive',name:'Arquivo meu',participants:['minha'],archivedAt:1,list:[{id:42,name:'Projeto concluído',owner:'Mesmo nome',ownerLogin:'minha',s:3,items:[],comments:[{id:'a',author:'equipe',text:'Revisar planilha',created:1}]},
+   {id:43,name:'Outro projeto da demanda',owner:'outra',s:3,items:[],comments:[
+    {id:'b',author:'equipe',text:'Mensagem geral',created:2},
+    {id:'c',author:'minha',text:'Comentário da conta',created:3}
+   ]}]},
+
+  {id:'other',name:'Outra conta',participants:['outra'],list:[{id:11,owner:'outra',comments:[{id:'d',author:'equipe',text:'Comentário de outra demanda',created:4}]}]},
   {id:'old',name:'Demanda antiga',list:[]}
  ]
  let role='viewer'
@@ -681,10 +686,13 @@ test('Minhas demandas abre em cartões e cada cartão entra no Kanban',async()=>
  await refresh(true)
  assert.equal(openId(),undefined)
  assert.match($('#top').innerHTML,/Minhas demandas/)
- assert.equal($('#unread').textContent,'1')
+ assert.equal($('#unread').textContent,'2')
+ assert.match($('#unread').title,/1 em item sob sua responsabilidade/)
  openMyWorks('messages')
  assert.match($('#content').innerHTML,/Revisar planilha.*openMessageCard\(1,42\)/)
- assert.match($('#content').innerHTML,/Marcar como lida/)
+ assert.match($('#content').innerHTML,/Você é responsável.*Revisar planilha.*Mensagem geral.*Comentário da conta/)
+ assert.doesNotMatch($('#content').innerHTML,/Comentário de outra demanda/)
+ assert.equal(($('#content').innerHTML.match(/Marcar como lida/g)||[]).length,2)
  role='admin'
  await refresh(true)
  openMyWorks('team')
@@ -701,7 +709,7 @@ test('Edições simultâneas preservam as alterações dos participantes de cada
  assert.deepEqual([...merged.participants],['b','c','d'])
 })
 
-test('Cor da demanda é preservada e cada responsável controla suas leituras',async()=>{
+test('Participantes e responsável podem registrar suas próprias leituras',async()=>{
  const db=open(':memory:')
  const root='root@example.org', editor='equipe@example.org', reader='responsavel@example.org', other='homonimo@example.org'
  const call=async (login,path,body)=>{
@@ -716,7 +724,7 @@ test('Cor da demanda é preservada e cada responsável controla suas leituras',a
    assert.equal((await call(root,'team',{action:'add',account,name,role})).status,200)
   }
   const [project]=schedule([task(8,'Projeto','Mesmo nome',3,-5,-2,[],[],8)])
-  const work={id:'demo',revision:0,name:'Demanda',list:[{...project,ownerLogin:reader}],color:'#7e22ce'}
+  const work={id:'demo',revision:0,name:'Demanda',list:[{...project,ownerLogin:reader}],color:'#7e22ce',participants:[other]}
   assert.equal((await call(editor,'works',{...work,list:[{...project,ownerLogin:'desconhecido@example.org'}]})).status,422)
   assert.equal((await call(editor,'works',{...work,color:'inválida'})).status,422)
   assert.equal((await call(editor,'works',work)).status,200)
@@ -726,10 +734,12 @@ test('Cor da demanda é preservada e cada responsável controla suas leituras',a
   const inbox=await call(reader,'works')
   assert.deepEqual(inbox.responsibleAliases,[reader])
   assert.deepEqual(inbox.readMessages,[])
-  assert.equal((await call(other,'works?readMessage=1',input)).status,404)
+  assert.equal((await call(root,'works?readMessage=1',input)).status,404)
   assert.equal((await call(reader,'works?readMessage=1',input)).status,200)
   assert.deepEqual((await call(reader,'works?v='+encodeURIComponent(inbox.version))).readMessages,[comment.id])
   assert.deepEqual((await call(other,'works')).readMessages,[])
+  assert.equal((await call(other,'works?readMessage=1',input)).status,200)
+  assert.deepEqual((await call(other,'works')).readMessages,[comment.id])
   assert.equal((await call(reader,'works',{id:work.id,revision:2,action:'archiveWork'})).status,200)
   const [saved]=(await call(reader,'works')).works
   assert.equal(saved.color,work.color)

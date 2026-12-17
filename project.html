@@ -89,10 +89,13 @@ dialog:has(#admin){width:min(860px,96vw);max-height:90vh}
 .team-demands h2{margin-top:2px}
 .team-demands .demand-card-shell+.demand-card-shell{margin-top:10px}
 #inbox[aria-current="page"],#works[aria-current="page"]{background:#eaf6f1;color:#075e4c}
-#unread{background:#a32642;color:white;padding:2px 7px;border-radius:20px;font-size:12px}
+#unread{background:#37546b;color:white;padding:2px 7px;border-radius:20px;font-size:12px}
 .message-list{display:grid;gap:10px;margin-top:16px}
 .message-list article{min-width:0;margin:0;border-left:4px solid transparent}
-.message-list article.unread{border-left-color:#a32642;background:#fff9fa}
+.message-list article.unread{border-left-color:#37546b;background:#f3f7fb}
+.message-list article.responsible{border-left-color:#078166}
+.message-list article.responsible.unread{border-left-color:#a32642;background:#fff9fa}
+#unread.has-priority{background:#a32642}.tag.message-priority{background:#dff5e9;color:#07543e}
 .message-context{overflow-wrap:anywhere}.tag.new-messages{background:#fff0f3;color:#8f1735}
 @media(max-width:730px){.team-demands{grid-template-columns:1fr}}
 </style>
@@ -507,9 +510,10 @@ function stageProgress(project){
 function card(x){
  const ink=projectInk(x)
  const accent=projectAccent(ink)
- const unread=responsibleProject(x)?(x.comments||[]).filter(unreadComment).length:0
+ const responsible=responsibleProject(x)
+ const unread=responsible||w?.participants?.includes(currentLogin)?(x.comments||[]).filter(unreadComment).length:0
  const initial=x.owner.split(/ +/).slice(0,2).map(a=>a[0]).join('').toUpperCase()
-return '<article class="kanban-card" style="--card-accent:'+accent+';--card-tint:'+accent+'30;--card-ink:'+ink+'" data-project="'+x.id+'" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" draggable="'+(!readOnly&&!w?.archivedAt)+'"  ondragstart="drag='+x.id+'" ondragend="drag=null;clearDrop()" onclick="edit('+x.id+')"><div class="row"><span class="icon">'+I(types[x.type])+'</span><span class="code">PF-'+String(x.id+1).padStart(3,'0')+'</span><span class="right muted">'+I('more')+'</span></div><h3>'+E(x.name)+'</h3><div class="meta row '+(late(x)?'late':'')+'">'+I('date')+fmt(x.a)+' – '+fmt(x.b)+(x.reason?'<span class="tag gray" title="'+E(x.reason)+'">Ajustado · '+x.reason.slice(0,2)+'</span>':'')+waits(x)+(unread?'<span class="tag new-messages">'+unread+' '+(unread===1?'mensagem nova':'mensagens novas')+'</span>':'')+(x.comments?.length?'<span class="tag gray">'+x.comments.length+' '+(x.comments.length===1?'comentário':'comentários')+'</span>':'')+'</div>'+stageProgress(x)+'<div class="person"><span class="avatar">'+E(initial||'?')+'</span>'+E(x.owner||'Sem responsável')+'</div></article>'}
+return '<article class="kanban-card" style="--card-accent:'+accent+';--card-tint:'+accent+'30;--card-ink:'+ink+'" data-project="'+x.id+'" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" draggable="'+(!readOnly&&!w?.archivedAt)+'"  ondragstart="drag='+x.id+'" ondragend="drag=null;clearDrop()" onclick="edit('+x.id+')"><div class="row"><span class="icon">'+I(types[x.type])+'</span><span class="code">PF-'+String(x.id+1).padStart(3,'0')+'</span><span class="right muted">'+I('more')+'</span></div><h3>'+E(x.name)+'</h3><div class="meta row '+(late(x)?'late':'')+'">'+I('date')+fmt(x.a)+' – '+fmt(x.b)+(x.reason?'<span class="tag gray" title="'+E(x.reason)+'">Ajustado · '+x.reason.slice(0,2)+'</span>':'')+waits(x)+(unread?'<span class="tag '+(responsible?'new-messages':'gray')+'">'+unread+' '+(unread===1?'mensagem nova':'mensagens novas')+'</span>':'')+(x.comments?.length?'<span class="tag gray">'+x.comments.length+' '+(x.comments.length===1?'comentário':'comentários')+'</span>':'')+'</div>'+stageProgress(x)+'<div class="person"><span class="avatar">'+E(initial||'?')+'</span>'+E(x.owner||'Sem responsável')+(responsible?' <span class="tag message-priority">Você é responsável</span>':'')+'</div></article>'}
 function validate(x){
 if(x.budget&&x.s&&!L.some(t=>!t.budget))return 'Cadastre pelo menos um projeto ou atividade antes de iniciar o orçamento.'
 if(!x.name.trim())return 'Informe o nome do projeto/atividade.'
@@ -870,34 +874,41 @@ function unreadComment(comment){return comment.author!==currentLogin&&!readMessa
 function personalMessages(){
  const result=[]
  for(const [workIndex,work] of db.works.entries()){
+  const participant=work.participants?.includes(currentLogin)
   for(const project of work.list){
-   if(!responsibleProject(project))continue
+   const responsible=responsibleProject(project)
+   if(!participant&&!responsible)continue
    for(const comment of project.comments||[]){
-    if(comment.author!==currentLogin)result.push({workIndex,work,project,comment,unread:unreadComment(comment)})
+    result.push({workIndex,work,project,comment,responsible,unread:unreadComment(comment)})
    }
   }
  }
- return result.sort((a,b)=>Number(b.unread)-Number(a.unread)||b.comment.created-a.comment.created)
+ return result.sort((a,b)=>Number(b.unread)-Number(a.unread)||Number(b.responsible)-Number(a.responsible)||b.comment.created-a.comment.created)
 }
 function drawUnread(messages){
  const badge=$('#unread')
- const count=messages.filter(message=>message.unread).length
+ const unread=messages.filter(message=>message.unread)
+ const priority=unread.filter(message=>message.responsible).length
+ const count=unread.length
  const text=count?String(count):''
- if(badge.textContent!==text){
-  badge.textContent=text
-  badge.setAttribute('aria-label',count===1?'1 mensagem não lida':count+' mensagens não lidas')
- }
+ if(badge.textContent!==text)badge.textContent=text
+ const label=(count===1?'1 mensagem não lida':count+' mensagens não lidas')+
+  (priority?' · '+priority+(priority===1?' em item sob sua responsabilidade':' em itens sob sua responsabilidade'):'')
+ badge.title=label
+ badge.setAttribute('aria-label',label)
+ badge.classList.toggle('has-priority',priority>0)
  badge.hidden=!count
 }
 function drawMessages(messages){
  $('#top').innerHTML='<div class="row title"><h1 tabindex="-1">Mensagens</h1></div>'
- $('#content').innerHTML=messages.length?'<div class="message-list">'+messages.map(({workIndex,work,project,comment,unread})=>
-  '<article class="card-comment'+(unread?' unread':'')+'"><div class="row"><b>'+E(comment.author)+'</b>'+
+ $('#content').innerHTML=messages.length?'<div class="message-list">'+messages.map(({workIndex,work,project,comment,responsible,unread})=>
+  '<article class="card-comment'+(unread?' unread':'')+(responsible?' responsible':'')+'"><div class="row"><b>'+E(comment.author)+'</b>'+
+  (responsible?'<span class="tag message-priority">Você é responsável</span>':'')+
   (unread?'<span class="tag gray">Não lida</span>':'')+'<time class="meta right">'+when(comment.created)+'</time></div>'+
   '<div class="meta message-context">'+E(work.name)+' · '+E(project.name)+'</div><p>'+E(comment.text)+'</p><div class="row foot">'+
   '<button onclick="openMessageCard('+workIndex+','+project.id+')">Abrir cartão</button>'+
   (unread?'<button data-comment="'+E(comment.id)+'" onclick="markMessage(this)">Marcar como lida</button>':'')+'</div></article>'
- ).join('')+'</div>':'<p>Nenhuma mensagem nos projetos/atividades sob sua responsabilidade.</p>'
+ ).join('')+'</div>':'<p>Nenhuma mensagem nas demandas em que você participa ou nos itens sob sua responsabilidade.</p>'
 }
 function openMessageCard(index,projectId){
  selectWork(index)
