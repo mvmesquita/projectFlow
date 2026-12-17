@@ -470,3 +470,41 @@ test('Recalcular um projeto concluído preserva a duração e rejeita datas futu
  assert.equal(result.end,result.expected[1])
  assert.match(result.error,/datas realizadas de “Estrutura” depois de hoje/)
 })
+
+test('Obra só pode ser arquivada com todos os projetos concluídos e pode ser reaberta',async()=>{
+ const db=open(':memory:')
+ try{
+  const call=(login,path,body)=>team(new Request('https://example.org/api/'+path,body?{
+   method:'POST',headers:{'x-flow':'1','content-type':'application/json'},body:JSON.stringify(body)
+  }:{}),db,{login:login+'@example.org'},'root@example.org')
+  await call('root','team',{action:'add',account:'editor@example.org',role:'editor'})
+  await call('root','team',{action:'add',account:'reader@example.org',role:'viewer'})
+  const post=body=>call('editor','works',body)
+  const archive=(revision)=>({id:'demo',revision,action:'archiveWork'})
+  const project=task(1,'Arquitetura','',0,0,1,[],[],1)
+  schedule([project])
+  assert.equal((await post({id:'demo',revision:0,name:'Obra',list:[]})).status,200)
+  assert.equal((await post(archive(1))).status,422)
+  const work={id:'demo',revision:1,name:'Obra',list:[project]}
+  assert.equal((await post(work)).status,200)
+  assert.equal((await post(archive(2))).status,422)
+  project.s=3
+  assert.equal((await post({...work,revision:2})).status,200)
+  assert.equal((await call('reader','works',archive(3))).status,403)
+  assert.equal((await post(archive(2))).status,409)
+  const r=await post(archive(3))
+  assert.equal(r.status,200)
+  assert.ok((await r.json()).archivedAt)
+  const {works:[archived]}=await (await call('reader','works')).json()
+  assert.equal(archived.list[0].s,3)
+  assert.ok(archived.archivedAt)
+  assert.equal((await post({...archived,name:'Não salvar'})).status,403)
+  assert.equal((await post({...archive(4),action:'restoreWork'})).status,200)
+  const {works:[restored]}=await (await call('editor','works')).json()
+  assert.equal(restored.archivedAt,null)
+  assert.equal(restored.name,'Obra')
+  const {events}=await (await call('root','team')).json()
+  assert.deepEqual(events.slice(0,2).map(event=>event.action),['Reabertura de obra','Arquivamento de obra'])
+  assert.ok(events.slice(0,2).every(event=>event.actor==='editor@example.org'))
+ }finally{db.close()}
+})
