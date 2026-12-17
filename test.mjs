@@ -749,9 +749,10 @@ test('Participantes e responsável podem registrar suas próprias leituras',asyn
  }finally{db.close()}
 })
 
-test('Somente criador e administradores editam o cadastro, inclusive em demandas anteriores',async()=>{
+test('Criador, colaboradores participantes e administradores editam o cadastro da demanda',async()=>{
  const db=open(':memory:')
  const root='root@example.org', creator='criador@example.org', participant='participante@example.org'
+ const outsider='externo@example.org', viewer='consulta@example.org'
  const call=async (login,path,body)=>{
   const request=new Request('https://example.org/api/'+path,body?{
    method:'POST',headers:{'x-flow':'1','content-type':'application/json'},body:JSON.stringify(body)
@@ -759,20 +760,30 @@ test('Somente criador e administradores editam o cadastro, inclusive em demandas
   return {status:dbCall.status,...await dbCall.json()}
  }
  try{
-  for(const account of [creator,participant])assert.equal((await call(root,'team',{action:'add',account})).status,200)
+  for(const account of [creator,participant,outsider])assert.equal((await call(root,'team',{action:'add',account})).status,200)
+  assert.equal((await call(root,'team',{action:'add',role:'viewer',account:viewer})).status,200)
   const list=schedule([task(1,'Projeto','',0,0,2,[],[],1)])
-  const work={id:crypto.randomUUID(),name:'Demanda',list,revision:0,participants:[creator,participant]}
+  const work={id:crypto.randomUUID(),name:'Demanda',list,revision:0,participants:[participant,viewer]}
   assert.equal((await call(creator,'works',work)).canEditDemand,true)
   db.prepare("UPDATE works SET data=json_remove(data,'$.createdBy') WHERE id=?").bind(work.id).run()
   const read=async login=>(await call(login,'works')).works[0]
   assert.equal((await read(creator)).canEditDemand,true)
   assert.equal((await read(root)).canEditDemand,true)
-  const current=await read(participant)
+  assert.equal((await read(participant)).canEditDemand,true)
+  assert.equal((await read(viewer)).canEditDemand,false)
+  const current=await read(outsider)
   assert.equal(current.canEditDemand,false)
-  for(const change of [{name:'Outro nome'},{participants:[participant]},{color:'#2255aa'},{demo:true}]){
-   assert.equal((await call(participant,'works',{...current,...change,createdBy:participant,canEditDemand:true})).status,403)
+  assert.equal((await call(viewer,'works',{...current,name:'Outra demanda'})).status,403)
+  for(const change of [{name:'Outro nome'},{participants:[...current.participants,outsider]},{color:'#2255aa'},{demo:true}]){
+   assert.equal((await call(outsider,'works',{...current,...change,createdBy:outsider,canEditDemand:true})).status,403)
   }
-  assert.equal((await call(participant,'works',{...current,list:[{...current.list[0],notes:'Atualização no projeto'}]})).status,200)
+  const permitted=await read(participant)
+  assert.equal((await call(participant,'works',{...permitted,name:'Cadastro pelo participante',color:'#123456',list:[{...permitted.list[0],notes:'Atualização no projeto'}]})).status,200)
+  const leaving=await read(participant)
+  const removed=await call(participant,'works',{...leaving,participants:[viewer]})
+  assert.equal(removed.status,200)
+  assert.equal(removed.canEditDemand,false)
+  assert.equal((await call(participant,'works',{...await read(participant),name:'Após saída'})).status,403)
   const latest=await read(creator)
   assert.equal(latest.canEditDemand,true)
   assert.equal(latest.list[0].notes,'Atualização no projeto')
