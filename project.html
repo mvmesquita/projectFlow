@@ -68,6 +68,7 @@ dialog:has(#admin){width:min(860px,96vw);max-height:90vh}
 .gantt-project-name{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.gantt-progress{margin-inline-start:auto;flex:none;border-radius:5px;background:#eaf3f0;color:#234940;padding:3px 5px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
 .dependency-dates{margin:9px 0}.dependency-dates ul{margin:4px 0 0;padding-inline-start:19px}.dependency-dates li{margin:6px 0}.dependency-dates small{display:block;font-size:12px}
 .date-suggestion{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0;padding:8px 10px;border-radius:7px;background:#eaf6f1}
+.card-comments{border-top:1px solid #dde4e8;margin-top:22px;padding-top:12px}.card-comment{padding:9px 12px;background:#f3f6f7;border-radius:8px;margin:8px 0}.card-comment p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0}.card-comments textarea{resize:vertical}.card-comments time{font-size:12px}
 </style>
 <header><div class="row"><svg style="width:35px;height:36px" viewBox="0 0 36 36"><path fill="#057960" d="M1 10L18 1 35 10 18 19Z"/><path fill="#18aa88" d="M1 18l5-3 12 6 12-6 5 3-17 9z"/><path fill="#057960" d="M1 26l5-3 12 6 12-6 5 3-17 9z"/></svg><strong>Project Flow</strong></div><span class="divider"></span><button class="plain" id="works" disabled onclick="projects()"></button><button class="plain right" id="sync" onclick="refresh(true)">Conectando…</button><button hidden class="plain" id="members" onclick="section=0;openAdmin()">Administração</button><button disabled class="plain" id="backup" onclick="dataMenu()" title="Dados e backup"></button><span class="avatar" id="who"></span><a href="/" onclick="exitFlow(event)" id="exit" hidden>Sair</a></header>
 <main><div id="gate"><h2>Project Flow</h2><p id="problem">Carregando demandas da equipe…</p><button onclick="refresh(true)">Atualizar</button><a id="signin" href="/" target="_top">Entrar na conta</a></div><button id="legacy" hidden onclick="dataMenu()">Demandas locais encontradas · Revisar importação</button><div id="top"></div><div class="row bar" hidden><nav></nav><div class="search right"><input type="search" id="q" placeholder="Buscar projeto/atividade..." oninput="draw()"></div><button id="filters" onclick="filterMenu()"></button></div><div id="content"></div><details id="activity" hidden><summary>Histórico de ações da equipe</summary><div></div></details></main><dialog id="modal"></dialog><div id="toast" role="status"></div>
@@ -475,7 +476,7 @@ function card(x){
  const ink=projectInk(x)
  const accent=projectAccent(ink)
  const initial=x.owner.split(/ +/).slice(0,2).map(a=>a[0]).join('').toUpperCase()
-return '<article class="kanban-card" style="--card-accent:'+accent+';--card-tint:'+accent+'30;--card-ink:'+ink+'" data-project="'+x.id+'" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" draggable="'+(!readOnly&&!w?.archivedAt)+'"  ondragstart="drag='+x.id+'" ondragend="drag=null;clearDrop()" onclick="edit('+x.id+')"><div class="row"><span class="icon">'+I(types[x.type])+'</span><span class="code">PF-'+String(x.id+1).padStart(3,'0')+'</span><span class="right muted">'+I('more')+'</span></div><h3>'+E(x.name)+'</h3><div class="meta row '+(late(x)?'late':'')+'">'+I('date')+fmt(x.a)+' – '+fmt(x.b)+(x.reason?'<span class="tag gray" title="'+E(x.reason)+'">Ajustado · '+x.reason.slice(0,2)+'</span>':'')+waits(x)+'</div>'+stageProgress(x)+'<div class="person"><span class="avatar">'+E(initial||'?')+'</span>'+E(x.owner||'Sem responsável')+'</div></article>'}
+return '<article class="kanban-card" style="--card-accent:'+accent+';--card-tint:'+accent+'30;--card-ink:'+ink+'" data-project="'+x.id+'" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" draggable="'+(!readOnly&&!w?.archivedAt)+'"  ondragstart="drag='+x.id+'" ondragend="drag=null;clearDrop()" onclick="edit('+x.id+')"><div class="row"><span class="icon">'+I(types[x.type])+'</span><span class="code">PF-'+String(x.id+1).padStart(3,'0')+'</span><span class="right muted">'+I('more')+'</span></div><h3>'+E(x.name)+'</h3><div class="meta row '+(late(x)?'late':'')+'">'+I('date')+fmt(x.a)+' – '+fmt(x.b)+(x.reason?'<span class="tag gray" title="'+E(x.reason)+'">Ajustado · '+x.reason.slice(0,2)+'</span>':'')+waits(x)+(x.comments?.length?'<span class="tag gray">'+x.comments.length+' '+(x.comments.length===1?'comentário':'comentários')+'</span>':'')+'</div>'+stageProgress(x)+'<div class="person"><span class="avatar">'+E(initial||'?')+'</span>'+E(x.owner||'Sem responsável')+'</div></article>'}
 function validate(x){
 if(x.budget&&x.s&&!L.some(t=>!t.budget))return 'Cadastre pelo menos um projeto ou atividade antes de iniciar o orçamento.'
 if(!x.name.trim())return 'Informe o nome do projeto/atividade.'
@@ -634,11 +635,57 @@ function selectedProject(f,x){
  let detail=f.get('detail').trim()
  return {custom:false,standard:key,detail,name:projectName(key,detail),type:$('#editor').elements.namedItem('type').selectedIndex}
 }
+function commentsPanel(work,project){
+ return '<section class="card-comments" aria-labelledby="comments-heading"><h3 id="comments-heading">Comentários</h3><div id="card-comments-list"></div>'+
+  (work.archivedAt?'':'<form id="comment-form"><label>Escrever comentário<textarea name="comment" rows="3" required maxlength="2000"></textarea></label><button type="submit">Publicar comentário</button><p id="comment-status" role="status"></p></form>')+
+  '</section>'
+}
+function renderComments(work,project){
+ const list=$('#card-comments-list')
+ const paint=()=>{
+  list.innerHTML=(project.comments||[]).map(comment=>'<div class="card-comment"><div class="row"><b>'+E(comment.author)+'</b><time class="meta right">'+when(comment.created)+'</time></div><p>'+E(comment.text)+'</p></div>').join('')||'<p class="meta">Nenhum comentário neste cartão.</p>'
+ }
+ paint()
+ const form=$('#comment-form')
+ if(!form)return
+ form.onsubmit=async event=>{
+  event.preventDefault()
+  if(busy)return
+  const field=form.elements.comment
+  const status=$('#comment-status')
+  const button=form.querySelector('button')
+  if(!field.value.trim()){status.textContent='Escreva um comentário.';return}
+  lock(true)
+  $('#modal').inert=true
+  button.disabled=true
+  status.textContent='Publicando…'
+  try{
+   const {comment,...update}=await api('works?comment=1',{id:work.id,revision:work.revision,projectId:project.id,text:field.value})
+   project.comments=[...(project.comments||[]),comment]
+   Object.assign(work,update)
+   snapshot=structuredClone(db)
+   version=null
+   field.value=''
+   paint()
+   status.textContent='Comentário publicado.'
+   draw()
+   refreshActivity()
+  }catch(err){
+   status.textContent=err.message
+   if(err.status===409)version=null
+  }finally{
+   button.disabled=false
+   $('#modal').inert=false
+   lock(false)
+  }
+ }
+}
 function edit(id=null,s=0){if((readOnly||w?.archivedAt)&&id===null)return;
 let old=get(id),x=old?structuredClone(old):task(Math.max(-1,...L.map(y=>y.id))+1,'','',s,0,7,[],[],8)
 function reaches(y){return y.id===id||deps(y).some(reaches)}
 let allowed=L.filter(y=>!y.budget&&!reaches(y))
-show(old?'Editar projeto/atividade':'Novo item','<form id="editor">'+projectFields(x,old)+(old?'':'<label class="row"><input type="checkbox" name="alreadyCompleted" aria-describedby="completedHint"> Projeto/atividade já concluído(a)</label><small id="completedHint">As datas são opcionais. O sistema usa a data de hoje em cada campo em branco e salva as etapas informadas como concluídas.</small>')+'<label>Responsável (opcional)<input name="owner" list="names" placeholder="Selecione ou digite um nome" value="'+E(x.owner)+'"></label><datalist id="names">'+L.map(y=>'<option value="'+E(y.owner)+'">').join('')+'</datalist><label>Cor do cartão<span class="color-choice"><span id="cardColorPreview" aria-hidden="true"></span><select name="color">'+colorOptions(x.color)+'</select></span></label><div class="row"><label class="grow">Situação<select name="state">'+options(states,x.s)+'</select></label><label class="grow">Disciplina<select name="type" '+(x.budget?'disabled':'')+'>'+options(disciplines,x.type).replace('value="7"','value="7" disabled')+'</select></label></div><div class="row"><label class="grow"><span id="startLabel">Início planejado</span><input type="date" required name="start" max="9999-12-31"></label><label class="grow"><span id="endLabel">Término planejado</span><input type="date" required name="end" max="9999-12-31"></label></div><label class="row duration">Duração em dias corridos<input name="duration" type="number" min="1" step="1" required></label><fieldset><legend>Dependências</legend><p class="linkhint">Escolha a relação entre cada predecessor e esta etapa. A primeira letra indica o evento do predecessor e a segunda, o desta etapa.<span id="budgetHint" '+(x.budget?'':'hidden')+'> O orçamento mantém vínculo com todos os projetos/atividades.</span></p>'+(allowed.map(y=>relationMenu(x,y)).join('')||'Sem predecessores disponíveis.')+'</fieldset><div id="forecast" aria-live="polite"></div><label>Etapas</label><div id="items"></div><div class="row"><input id="newitem" class="grow" placeholder="Descrever etapa"><button type="button" id="add">Adicionar</button></div><label>Observações<textarea name="notes">'+E(x.notes)+'</textarea></label><div class="row foot">'+(old&&!readOnly?'<button type="button" class="plain late" id="remove">Excluir projeto/atividade</button>':'')+'<button class="primary right">Salvar</button></div></form>')
+show(old?'Editar projeto/atividade':'Novo item','<form id="editor">'+projectFields(x,old)+(old?'':'<label class="row"><input type="checkbox" name="alreadyCompleted" aria-describedby="completedHint"> Projeto/atividade já concluído(a)</label><small id="completedHint">As datas são opcionais. O sistema usa a data de hoje em cada campo em branco e salva as etapas informadas como concluídas.</small>')+'<label>Responsável (opcional)<input name="owner" list="names" placeholder="Selecione ou digite um nome" value="'+E(x.owner)+'"></label><datalist id="names">'+L.map(y=>'<option value="'+E(y.owner)+'">').join('')+'</datalist><label>Cor do cartão<span class="color-choice"><span id="cardColorPreview" aria-hidden="true"></span><select name="color">'+colorOptions(x.color)+'</select></span></label><div class="row"><label class="grow">Situação<select name="state">'+options(states,x.s)+'</select></label><label class="grow">Disciplina<select name="type" '+(x.budget?'disabled':'')+'>'+options(disciplines,x.type).replace('value="7"','value="7" disabled')+'</select></label></div><div class="row"><label class="grow"><span id="startLabel">Início planejado</span><input type="date" required name="start" max="9999-12-31"></label><label class="grow"><span id="endLabel">Término planejado</span><input type="date" required name="end" max="9999-12-31"></label></div><label class="row duration">Duração em dias corridos<input name="duration" type="number" min="1" step="1" required></label><fieldset><legend>Dependências</legend><p class="linkhint">Escolha a relação entre cada predecessor e esta etapa. A primeira letra indica o evento do predecessor e a segunda, o desta etapa.<span id="budgetHint" '+(x.budget?'':'hidden')+'> O orçamento mantém vínculo com todos os projetos/atividades.</span></p>'+(allowed.map(y=>relationMenu(x,y)).join('')||'Sem predecessores disponíveis.')+'</fieldset><div id="forecast" aria-live="polite"></div><label>Etapas</label><div id="items"></div><div class="row"><input id="newitem" class="grow" placeholder="Descrever etapa"><button type="button" id="add">Adicionar</button></div><label>Observações<textarea name="notes">'+E(x.notes)+'</textarea></label><div class="row foot">'+(old&&!readOnly?'<button type="button" class="plain late" id="remove">Excluir projeto/atividade</button>':'')+'<button class="primary right">Salvar</button></div></form>'+(old?commentsPanel(w,old):''))
+if(old)renderComments(w,old)
 const {read:readDates,preview}=bindDates(x,old,allowed)
 bindProject(x,preview)
 const colorSelect=$('#editor').elements.namedItem('color')
@@ -682,6 +729,7 @@ const alreadyCompleted=f.has('alreadyCompleted')
 if(x.s===3&&(alreadyCompleted||old?.s===3)&&x.b>now)return fail('O término realizado não pode ser posterior a hoje.')
 let msg=validate(alreadyCompleted?{...x,items:[]}:x);if(msg)return fail(msg)
 try{
+ if(old?.comments)x.comments=old.comments
  const {copy}=forecast(x,old,alreadyCompleted)
  const dateError=realizedDateError(copy,deps(copy))
  if(dateError)return fail(dateError)
@@ -764,7 +812,7 @@ let snapshot,version=null,busy=false,generation=0,fetching=false,disconnected=fa
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 function comparable(t){
  if(!t)return null
- let {a,b,reason,...rest}=t
+ let {a,b,reason,comments,...rest}=t
  return rest
 }
 function merge(base,local,remote){
@@ -1069,7 +1117,7 @@ function historyView(area,findBox,page=panel,endpoint='team?'){
   const term=box.value.trim().toLowerCase()
   rows.innerHTML=page.events.filter(e=>[e.actor,e.target,e.action,when(e.created)].join(' ').toLowerCase().includes(term)).map(e=>{
    const title='<div><b>'+E(e.action)+'</b><small>'+E(e.target)+'</small></div><div>'+E(e.actor)+'<small>'+when(e.created)+'</small></div>'
-   return e.detailed?'<details class="audit"><summary class="history">'+title+'</summary><div class="diff" data-event="'+e.id+'"></div></details>':'<div class="history">'+title+(e.detailed===0&&e.action!=='Login realizado'?'<small>Registro anterior, sem detalhes.</small>':'')+'</div>'
+   return e.detailed?'<details class="audit"><summary class="history">'+title+'</summary><div class="diff" data-event="'+e.id+'"></div></details>':'<div class="history">'+title+(e.detailed===0&&!['Login realizado','Comentário no cartão'].includes(e.action)?'<small>Registro anterior, sem detalhes.</small>':'')+'</div>'
   }).join('')||'<p>Nenhum registro encontrado.</p>'
   for(const item of rows.querySelectorAll('details'))item.ontoggle=async()=>{
    const el=item.querySelector('.diff')

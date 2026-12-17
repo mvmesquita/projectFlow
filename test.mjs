@@ -534,3 +534,35 @@ test('Catálogo ampliado apresenta atividades e aceita as sete novas categorias 
   assert.deepEqual(JSON.parse(record.data).list.map(project=>project.type),[14,15,16,17,18,19,20])
  }finally{db.close()}
 })
+
+test('Comentários ficam no cartão com o autor autenticado e sobrevivem a edições',async()=>{
+ const db=open(':memory:')
+ try{
+  const owner='root@example.org',viewer='leitor@example.org'
+  const call=(login,path,body)=>team(new Request('https://example.org/api/'+path,body?{
+   method:'POST',headers:{'x-flow':'1','content-type':'application/json'},body:JSON.stringify(body)
+  }:{}),db,login&&{login},owner)
+  assert.equal((await call(owner,'team',{action:'add',account:viewer,role:'viewer'})).status,200)
+  const project=task(0,'Atividade','',3,-4,-1,[],[],15)
+  schedule([project])
+  const work={id:'demo',revision:0,name:'Demanda',list:[project]}
+  assert.equal((await call(owner,'works',work)).status,200)
+  const body={id:'demo',revision:1,projectId:0,text:' Conferido pela equipe. ',author:owner}
+  assert.equal((await call(null,'works?comment=1',body)).status,401)
+  const posted=await call(viewer,'works?comment=1',body)
+  assert.equal(posted.status,201)
+  const {comment}=await posted.json()
+  assert.equal(comment.author,viewer)
+  assert.equal(comment.text,'Conferido pela equipe.')
+  assert.equal((await call(viewer,'works?comment=1',body)).status,409)
+  assert.equal((await call(viewer,'works',{...work,revision:2})).status,403)
+  project.comments=[{author:owner,text:'substituição'}]
+  assert.equal((await call(owner,'works',{...work,revision:2})).status,200)
+  const {works:[saved]}=await (await call(viewer,'works')).json()
+  assert.deepEqual(saved.list[0].comments,[comment])
+  assert.equal((await call(owner,'works',{id:'demo',revision:3,action:'archiveWork'})).status,200)
+  assert.equal((await call(viewer,'works?comment=1',{...body,revision:4})).status,403)
+  const {events}=await (await call(owner,'team')).json()
+  assert.equal(events.filter(e=>e.action==='Comentário no cartão'&&e.actor===viewer).length,1)
+ }finally{db.close()}
+})
