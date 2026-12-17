@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {team} from './lib/team.mjs'
+import {changes} from './lib/audit.mjs'
 import {open} from './lib/sqlite.mjs'
 import vm from 'node:vm'
 const js=readFileSync(new URL('./project.html',import.meta.url),'utf8').split('<script>')[1].split('</script>')[0]
@@ -565,4 +566,23 @@ test('Comentários ficam no cartão com o autor autenticado e sobrevivem a ediç
   const {events}=await (await call(owner,'team')).json()
   assert.equal(events.filter(e=>e.action==='Comentário no cartão'&&e.actor===viewer).length,1)
  }finally{db.close()}
+})
+
+test('Histórico descreve as operações e os cartões afetados em cada gravação',()=>{
+ const prior=task(0,'Vistoria','Ana',0,-4,-1,[],['Conferir planta'],16)
+ const unchanged=task(1,'Laudo','',0,1,3,[],[],16)
+ schedule([prior,unchanged])
+ const old={name:'Inspeção',list:[prior,unchanged]}
+ const updated={...prior,s:1,owner:'Bruno',a:prior.b,items:[{t:'Conferir planta',ok:true}]}
+ const result=changes('demo',1,old,{name:'Inspeção predial',list:[unchanged,updated]})
+ assert.match(result.label,/Renomeação da demanda/)
+ assert.match(result.label,/reordenação no Kanban/)
+ assert.match(result.label,/mudança de situação/)
+ assert.match(result.label,/alteração de datas/)
+ assert.match(result.target,/Vistoria · posição 1 → 2/)
+ assert.match(result.target,/A iniciar → Em elaboração/)
+ assert.match(result.target,/alteração de responsável \(Ana → Bruno\)/)
+ assert.match(result.target,/conclusão de etapas \(1 · Conferir planta\)/)
+ assert.equal(result.before.list[0].owner,'Ana')
+ assert.equal(result.after.list[0].owner,'Bruno')
 })
